@@ -1,0 +1,19 @@
+{
+  "name": "disqueria-canta-claro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema de la disquería Canta Claro (catálogo, precios, stock, tienda web, Mercado Libre simulado)",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "importar": "node --no-warnings src/importar.js",
+    "reimportar": "node --no-warnings src/importar.js --forzar",
+    "copia": "node --no-warnings src/copia.js manual",
+    "publicar": "node --no-warnings src/publicar.js"
+  },
+  "cantaClaro": {
+    "fuenteActualizaciones": "https://raw.githubusercontent.com/covacichmartin-cpu/canta-claro/main/"
+  }
+}

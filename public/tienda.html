@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canta Claro · Tienda</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/icono.ico">
+</head>
+<body>
+<div class="shop-hero">
+  <h1>Canta Claro</h1>
+  <p>Discos, casetes, DVDs y libros de música</p>
+</div>
+<main>
+  <div class="banner" id="aviso" hidden>La tienda muestra solo los artículos marcados como <b>«Publicado en la tienda web»</b> en la administración. Todavía no hay ninguno: abrí un artículo en <a href="/">la administración</a>, cargale stock y tildá esa opción.</div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Buscar artista o título…">
+    <select id="tipo"><option value="">Todo</option><option value="CD">CD</option><option value="CS">Casetes</option><option value="DV">DVD</option><option value="LP">Vinilos</option><option value="VI">Videos</option><option value="LB">Libros</option></select>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="pager"><span id="info" class="muted"></span><button class="btn" id="prev">‹</button><button class="btn" id="next">›</button></div>
+</main>
+<div class="cart" id="cart"></div>
+<div class="toast" id="toast"></div>
+<script src="/comun.js"></script>
+<script>
+let pagina = 1;
+let carrito = [];
+try { carrito = JSON.parse(localStorage.getItem('carrito') || '[]'); } catch {}
+const guardarCarrito = () => { try { localStorage.setItem('carrito', JSON.stringify(carrito)); } catch {} };
+const COLORES = ['#b4372a', '#2f5d7a', '#6a4c93', '#2f7a3f', '#a86a00', '#37474f', '#8d3b62'];
+const color = (s) => COLORES[[...String(s)].reduce((h, c) => h + c.charCodeAt(0), 0) % COLORES.length];
+
+async function cargar() {
+  const p = new URLSearchParams({ q: $('#q').value, tipo: $('#tipo').value, pagina });
+  const d = await api('/api/tienda?' + p);
+  $('#aviso').hidden = d.total > 0 || $('#q').value || $('#tipo').value;
+  $('#grid').innerHTML = d.filas.map((a) => `
+    <div class="card">
+      <div class="cover" style="background:${color(a.artista)}">${a.tapa
+        ? `<img src="/tapas/${esc(a.tapa)}" data-a="/tapas/${esc(a.tapa)}" data-b="${a.contratapa ? '/tapas/' + esc(a.contratapa) : ''}" alt="Tapa">${a.contratapa ? '<span class="flip">ver contratapa</span>' : ''}`
+        : esc(a.tipo_nombre)}</div>
+      <div class="body">
+        <div class="art">${esc(a.artista)}</div>
+        <div class="tit">${esc(a.titulo)}</div>
+        <div class="muted" style="font-size:12px">${esc(a.genero)}</div>
+        <div class="price">${pesos(a.precio_publico)}</div>
+      </div>
+      <button class="btn ${a.stock > 0 && a.precio_publico != null ? 'primary' : ''}" data-id="${a.id}" data-d="${esc(a.artista + ' - ' + a.titulo)}" data-p="${a.precio_publico}"
+        ${a.stock > 0 && a.precio_publico != null ? '' : 'disabled'}>${a.stock > 0 ? 'Agregar al carrito' : 'Sin stock'}</button>
+    </div>`).join('') || (d.total === 0 && ($('#q').value || $('#tipo').value) ? '<p class="muted">No encontramos nada.</p>' : '');
+  $('#info').textContent = d.total ? `${d.total} artículos` : '';
+  $('#prev').disabled = pagina <= 1;
+  $('#next').disabled = pagina * d.limite >= d.total;
+}
+
+let abierto = false;
+function pintarCarrito() {
+  const n = carrito.reduce((s, i) => s + i.cantidad, 0);
+  const total = carrito.reduce((s, i) => s + i.cantidad * i.precio, 0);
+  $('#cart').hidden = n === 0;
+  $('#cart').innerHTML = `<div class="ch" id="toggle"><span>🛒 Carrito (${n})</span><span>${pesos(total)}</span></div>` + (abierto ? `<div class="cb">
+    ${carrito.map((i, k) => `<div class="it"><span>${i.cantidad} × ${esc(i.d)}</span><span>${pesos(i.precio * i.cantidad)} <a href="#" data-k="${k}">quitar</a></span></div>`).join('')}
+    <button class="btn primary" id="comprar" style="width:100%;margin-top:10px">Confirmar compra (prueba)</button></div>` : '');
+  $('#toggle').onclick = () => { abierto = !abierto; pintarCarrito(); };
+  if (abierto) {
+    $('#cart').querySelectorAll('a[data-k]').forEach((a) => a.onclick = (e) => { e.preventDefault(); carrito.splice(Number(a.dataset.k), 1); guardarCarrito(); pintarCarrito(); });
+    $('#comprar').onclick = async () => {
+      try {
+        const r = await api('/api/pedidos', { method: 'POST', body: { canal: 'web', items: carrito.map((i) => ({ id: i.id, cantidad: i.cantidad })) } });
+        carrito = []; guardarCarrito(); abierto = false; pintarCarrito(); cargar();
+        toast(`¡Gracias! Pedido #${r.pedido} por ${pesos(r.total)}. El stock se descontó.`);
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+}
+
+$('#grid').addEventListener('click', (e) => {
+  const f = e.target.closest('.flip');
+  if (f) {
+    const img = f.parentElement.querySelector('img');
+    const atras = img.getAttribute('src') === img.dataset.a;
+    img.src = atras ? img.dataset.b : img.dataset.a;
+    f.textContent = atras ? 'ver tapa' : 'ver contratapa';
+    return;
+  }
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const id = Number(b.dataset.id);
+  const it = carrito.find((i) => i.id === id);
+  if (it) it.cantidad++; else carrito.push({ id, d: b.dataset.d, precio: Number(b.dataset.p), cantidad: 1 });
+  guardarCarrito(); pintarCarrito(); toast('Agregado al carrito');
+});
+$('#q').addEventListener('input', debounce(() => { pagina = 1; cargar(); }));
+$('#tipo').addEventListener('change', () => { pagina = 1; cargar(); });
+$('#prev').onclick = () => { pagina--; cargar(); };
+$('#next').onclick = () => { pagina++; cargar(); };
+cargar(); pintarCarrito();
+</script>
+</body>
+</html>

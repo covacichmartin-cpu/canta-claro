@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canta Claro · Administración</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/icono.ico">
+</head>
+<body class="admin">
+<header class="top">
+  <h1>Canta Claro <span>· administración (prototipo)</span></h1>
+  <nav>
+    <button class="on" data-vista="catalogo">Catálogo</button>
+    <button data-vista="precios">Listas de precios</button>
+    <button data-vista="pedidos">Ventas</button>
+    <button data-vista="movimientos" title="Historial de movimientos de stock (F11)">Movimientos</button>
+    <a href="/tienda" target="_blank">Ver tienda ↗</a>
+    <button type="button" class="copia" id="btn-copia" title="Guarda una copia de todos los datos y fotos (F9)">💾 Copia de seguridad <kbd>F9</kbd></button>
+  </nav>
+  <span class="version" id="version"></span>
+</header>
+
+<main>
+  <div class="stats" id="stats"></div>
+
+  <!-- CATÁLOGO -->
+  <div id="v-catalogo" class="vista">
+    <div class="filters">
+      <span class="modo" id="modo" title="Cambiá con F2 a F6; Esc vuelve a buscar en todo">Buscar en todo</span>
+      <input type="search" id="q" placeholder="Escribí para buscar…" autofocus autocomplete="off">
+      <button type="button" class="btn verde" id="btn-listado">🖨 Listado / PDF <kbd>F7</kbd></button>
+      <select id="tipo"><option value="">Todos los tipos</option></select>
+      <select id="genero"><option value="">Todos los géneros</option></select>
+      <select id="stock">
+        <option value="">Cualquier stock</option>
+        <option value="con">Con stock</option>
+        <option value="con-tapa">Con stock y tapa</option>
+        <option value="con-sintapa">Con stock, sin tapa</option>
+        <option value="sin">Stock 0</option>
+        <option value="nocontado">Sin contar</option>
+        <option value="ref2017">Sin contar, pero tenía stock en el sistema viejo</option>
+      </select>
+      <select id="extra">
+        <option value="">Todos</option>
+        <option value="web">Publicados en la web</option>
+        <option value="ml">En Mercado Libre (sim.)</option>
+        <option value="foto">Con foto de tapa</option>
+        <option value="sinfoto">Sin foto de tapa</option>
+        <option value="p2026">Con precio 2026/2027</option>
+        <option value="barras">Con código de barras</option>
+        <option value="sinbarras">Sin código de barras</option>
+      </select>
+      <select id="orden">
+        <option value="artista">Orden: artista</option>
+        <option value="titulo">Orden: título</option>
+        <option value="sello">Orden: sello / número</option>
+        <option value="genero">Orden: género / artista</option>
+        <option value="upc">Orden: código de barras</option>
+        <option value="codprecio">Orden: código de precio</option>
+        <option value="reciente">Orden: última venta (sistema viejo)</option>
+        <option value="precio">Orden: precio</option>
+        <option value="precio2026">Orden: precio 2026/2027</option>
+        <option value="actualizado">Orden: modificados recién</option>
+        <option value="confoto">Orden: con foto primero</option>
+        <option value="sinfoto">Orden: sin foto primero</option>
+      </select>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Tipo</th><th>Artista</th><th>Título</th><th>Sello / Nº</th><th>Género</th>
+          <th class="num">Público</th><th class="num p2026">Precio 2026/2027</th><th class="num">ML / Web</th><th class="num">Discogs</th><th class="num">Stock</th><th>Foto</th><th>Canales</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="tapas-estado" class="muted" style="margin-right:auto"></span>
+      <span id="info" class="muted"></span>
+    </div>
+  </div>
+
+  <!-- PRECIOS -->
+  <div id="v-precios" class="vista" hidden>
+    <p class="muted">En el sistema viejo de Canta Claro el precio no está en el artículo: cada artículo tiene un <b>código de precio</b> y ese código tiene un valor en cada lista (Público y Mayorista). Si cambiás un valor acá, cambia en todos los artículos que usan ese código.</p>
+    <div class="filters"><input type="search" id="qp" placeholder="Buscar código de precio (ej. CD SNY, DV, ACQ)…"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Código de precio</th><th class="num">Artículos</th><th class="num">Costo</th><th class="num">Público</th><th class="num">ML / Web</th><th class="num">Discogs</th></tr></thead>
+        <tbody id="filasp"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MOVIMIENTOS -->
+  <div id="v-movimientos" class="vista" hidden>
+    <div class="filters">
+      <span class="modo activo" id="mv-art" hidden title="Esc para ver todos los artículos"></span>
+      <label class="muted">Desde <input type="date" id="mv-desde"></label>
+      <label class="muted">Hasta <input type="date" id="mv-hasta"></label>
+      <select id="mv-tipo">
+        <option value="">Todos los movimientos</option>
+        <option value="salida">Todas las salidas</option>
+        <option value="venta">Ventas con factura (y web / ML / Discogs)</option>
+        <option value="remito">Remitos Canta Claro (sistema viejo)</option>
+        <option value="ingreso">Ingresos de mercadería Canta Claro (sistema viejo)</option>
+        <option value="entrada">Todas las entradas</option>
+        <option value="ajuste">Ajustes</option>
+        <option value="recuento">Recuentos / stock inicial</option>
+      </select>
+      <select id="mv-origen"><option value="">Todos (sistema viejo y nuevo)</option><option value="chalten">Canta Claro (sistema viejo, 2004-2019)</option><option value="nuevo">Sistema nuevo</option></select>
+      <select id="mv-orden"><option value="">Más nuevos primero</option><option value="viejos">Más viejos primero</option><option value="artista">Por artista</option></select>
+      <input type="search" id="mv-q" placeholder="Artista, título, código o nº de comprobante…" autocomplete="off">
+      <button type="button" class="btn verde" id="mv-pdf">🖨 PDF <kbd>F7</kbd></button>
+    </div>
+    <div class="stats" id="mv-stats"></div>
+    <div class="tablewrap">
+      <table>
+        <colgroup><col style="width:90px"><col style="width:144px"><col style="width:48px"><col style="width:126px"><col><col><col style="width:56px"><col style="width:104px"><col style="width:236px"></colgroup>
+        <thead><tr><th>Fecha</th><th>Movimiento</th><th>Tipo</th><th>Sello / Nº</th><th>Artista</th><th>Título</th><th class="num">Cant.</th><th class="num">Importe</th><th>Comprobante / nota</th></tr></thead>
+        <tbody id="mv-filas"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="mv-info" class="muted"></span>
+    </div>
+  </div>
+
+  <!-- PEDIDOS -->
+  <div id="v-pedidos" class="vista" hidden>
+    <div class="comisiones">
+      <h3>Comisión del desarrollador por mes</h3>
+      <table><thead><tr><th>Mes</th><th class="num">Ventas</th><th class="num">En pesos (ML / web)</th><th class="num">En dólares (Discogs)</th><th></th></tr></thead><tbody id="filascom"></tbody></table>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Fecha</th><th>Canal</th><th>Detalle</th><th class="num">Total</th></tr></thead>
+        <tbody id="filaspe"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<aside class="drawer" id="drawer"></aside>
+<div class="modal-fondo" id="modal" hidden><div class="modal" id="modal-caja"></div></div>
+<footer class="teclas" id="teclas"></footer>
+<div class="toast" id="toast"></div>
+<script src="/comun.js"></script>
+<script src="/admin.js"></script>
+<script src="/teclado.js"></script>
+</body>
+</html>

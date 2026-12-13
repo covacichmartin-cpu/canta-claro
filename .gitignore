@@ -1,0 +1,39 @@
+# Lista blanca: se ignora TODO y se permite solo el código del programa.
+# Nunca van datos del negocio: bases, .dbf, copias, informes, fotos de tapas ni claves.
+/*
+!/.gitignore
+!/.gitattributes
+!/LEEME.md
+!/package.json
+!/version.json
+!/INICIAR.vbs
+!/INICIAR.bat
+!/DETENER.vbs
+!/PUBLICAR.bat
+!/src/
+!/public/
+/src/*
+!/src/*.js
+/public/*
+!/public/*.js
+!/public/*.html
+!/public/*.css
+!/public/icono.ico
+
+# Por las dudas, aunque queden dentro de src o public
+*.dbf
+*.DBF
+*.db
+*.db-wal
+*.db-shm
+*.csv
+*.pdf
+*.zip
+*.exe
+*.lnk
+*.log
+*clave*
+*token*
+.env*
+node_modules/
+tapas/
