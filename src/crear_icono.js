@@ -2,17 +2,20 @@
 const fs = require('fs');
 const path = require('path');
 
+// Disco negro con borde claro y etiqueta roja grande: se ve sobre la barra oscura y sobre fondo claro, también en 16 px
 function pixel(x, y, n) {
   const c = (n - 1) / 2, d = Math.hypot(x - c, y - c) / (n / 2); // 0 centro, 1 borde
   const aa = (edge, v) => Math.max(0, Math.min(1, (edge - v) * n / 1.5)); // antialias
-  const disco = aa(0.97, d);
-  if (disco <= 0) return [0, 0, 0, 0];
-  if (d < 0.07) return [246, 244, 239, 255];            // agujero (color fondo claro)
-  if (d < 0.36) return [42, 55, 180, Math.round(255 * disco)]; // etiqueta roja (BGR)
-  const surco = (n >= 32 && Math.sin(d * 70) > 0.6) ? 48 : 28; // surcos
-  const brillo = Math.max(0, 1 - Math.abs(Math.atan2(y - c, x - c) + 2.3) * 1.4) * 40;
+  const fuera = aa(0.99, d);
+  if (fuera <= 0) return [0, 0, 0, 0];
+  const borde = Math.max(1.2, n / 18) / (n / 2);                       // ancho del borde claro (al menos 1 px)
+  if (d > 0.99 - borde) return [239, 244, 246, Math.round(255 * fuera)]; // borde crema (BGR)
+  if (d < Math.max(0.09, 1.3 / n)) return [239, 244, 246, 255];          // agujero
+  if (d < 0.46) return [40, 50, 215, 255];                             // etiqueta roja
+  const surco = (n >= 32 && Math.sin(d * 70) > 0.6) ? 58 : 34;        // surcos
+  const brillo = Math.max(0, 1 - Math.abs(Math.atan2(y - c, x - c) + 2.3) * 1.4) * 45;
   const v = Math.round(surco + brillo);
-  return [v, v, v, Math.round(255 * disco)];
+  return [v, v, v, 255];
 }
 
 function bmp(n) {
@@ -28,14 +31,14 @@ function bmp(n) {
   return Buffer.concat([header, px, mask]);
 }
 
-const tamanos = [16, 24, 32, 48, 64, 128];
+const tamanos = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const imgs = tamanos.map(bmp);
 const dir = Buffer.alloc(6 + 16 * tamanos.length);
 dir.writeUInt16LE(1, 2); dir.writeUInt16LE(tamanos.length, 4);
 let off = dir.length;
 tamanos.forEach((n, i) => {
   const e = 6 + i * 16;
-  dir[e] = n; dir[e + 1] = n; dir.writeUInt16LE(1, e + 4); dir.writeUInt16LE(32, e + 6);
+  dir[e] = n & 255; dir[e + 1] = n & 255; // 256 se anota como 0 dir.writeUInt16LE(1, e + 4); dir.writeUInt16LE(32, e + 6);
   dir.writeUInt32LE(imgs[i].length, e + 8); dir.writeUInt32LE(off, e + 12);
   off += imgs[i].length;
 });

@@ -41,6 +41,23 @@ If fso.FileExists(cfg) Then
   f.Close
 End If
 
+' Desde el Drive: el acceso del escritorio usa una copia del icono en esta compu
+' (si apunta al Drive, Windows lo muestra en blanco cuando el archivo todavía no bajó)
+If Not fso.FileExists(cfg) Then CopiarIcono
+Sub CopiarIcono()
+  On Error Resume Next
+  Dim carpeta, lnk, acceso
+  carpeta = sh.ExpandEnvironmentStrings("%USERPROFILE%") & "\CantaClaro2019-icono"
+  If Not fso.FolderExists(carpeta) Then fso.CreateFolder carpeta
+  fso.CopyFile dir & "\public\icono.ico", carpeta & "\icono.ico", True
+  lnk = sh.SpecialFolders("Desktop") & "\Canta Claro 2019.lnk"
+  If fso.FileExists(lnk) Then
+    Set acceso = sh.CreateShortcut(lnk)
+    If acceso.IconLocation <> carpeta & "\icono.ico,0" Then acceso.IconLocation = carpeta & "\icono.ico,0": acceso.Save
+  End If
+  On Error GoTo 0
+End Sub
+
 url = "http://localhost:" & puerto & "/"
 marca = datos & "\arrancando.marca"
 ' Las consultas internas van directo a 127.0.0.1: "localhost" prueba antes ::1 y en Windows eso demora unos 2 segundos
