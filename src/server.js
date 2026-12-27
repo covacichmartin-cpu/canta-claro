@@ -867,7 +867,8 @@ servidor.listen(PORT, '127.0.0.1', () => {
   console.log(`  Tienda web:      http://localhost:${PORT}/tienda`);
   console.log(`  Base de datos:   ${DB_PATH}`);
   console.log('  (Cerrá esta ventana o apretá Ctrl+C para apagarlo)\n');
-  try { const c = require('./copia').copiaDiariaSiHaceFalta(); if (c) console.log('Copia diaria hecha en', c.ruta); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
+  // La copia diaria va en un proceso aparte: la primera vez copia todas las fotos y no tiene que trabar la pantalla
+  try { require('child_process').spawn(process.execPath, ['--no-warnings', path.join(__dirname, 'copia.js'), '--diaria'], { stdio: 'inherit', windowsHide: true }); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
   if (buscadorTapas.estado.activo) buscadorTapas.correr().catch((e) => console.error('Búsqueda de tapas detenida:', e.message));
 });
 

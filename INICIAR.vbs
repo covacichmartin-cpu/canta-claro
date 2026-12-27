@@ -60,7 +60,7 @@ Function Anda()
   On Error Resume Next
   Dim h
   Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
-  h.setTimeouts 1000, 1000, 1000, 1000
+  h.setTimeouts 1000, 1000, 3000, 3000
   h.open "GET", url & "api/meta", False
   h.send
   Anda = (Err.Number = 0 And h.status = 200)
@@ -81,12 +81,31 @@ Function Correr(args, esperar)
   Correr = sh.Run("cmd /c """ & Q(node) & " --no-warnings " & args & " >> " & Q(datos & "\servidor.log") & " 2>&1""", 0, esperar)
 End Function
 
+' Cuantos servidores de esta carpeta estan corriendo (el que se esta apagando cuenta)
+Function Servidores()
+  On Error Resume Next
+  Dim w, p, n
+  n = 0
+  Set w = GetObject("winmgmts:\\.\root\cimv2")
+  For Each p In w.ExecQuery("SELECT CommandLine FROM Win32_Process WHERE Name = 'node.exe'")
+    If InStr(1, p.CommandLine, "src\server.js", 1) > 0 And InStr(1, p.CommandLine, dir, 1) > 0 Then n = n + 1
+  Next
+  If Err.Number <> 0 Then n = -1
+  Servidores = n
+  On Error GoTo 0
+End Function
+
 Function Arrancar()
   Correr "src\server.js", False
-  ' Hasta 15 minutos (lo normal son segundos; si no hay base, la arma desde BACKUP-2019)
+  ' Hasta 15 minutos (lo normal son segundos; si no hay base, la arma desde BACKUP-2019).
+  ' Si el anterior todavia se estaba apagando (guarda la copia al cerrar), el nuevo no pudo arrancar:
+  ' cada 10 segundos, si no queda ninguno corriendo, se lanza otra vez.
   For i = 1 To 1800
     WScript.Sleep 500
     If Anda() Then Exit For
+    If i Mod 20 = 0 Then
+      If Servidores() = 0 Then Correr "src\server.js", False
+    End If
   Next
   Arrancar = Anda()
 End Function

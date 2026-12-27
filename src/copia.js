@@ -65,6 +65,10 @@ function copiaDiariaSiHaceFalta() {
 module.exports = { hacerCopia, copiaDiariaSiHaceFalta, listarCopias, COPIAS_DIR };
 
 if (require.main === module) {
-  const r = hacerCopia(process.argv[2] || 'manual');
-  console.log('Copia hecha en', r.ruta);
+  if (process.argv[2] === '--diaria') {
+    try { const c = copiaDiariaSiHaceFalta(); if (c) console.log('Copia diaria hecha en', c.ruta); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
+  } else {
+    const r = hacerCopia(process.argv[2] || 'manual');
+    console.log('Copia hecha en', r.ruta);
+  }
 }
