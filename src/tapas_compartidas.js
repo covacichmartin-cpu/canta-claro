@@ -89,6 +89,7 @@ function crear(db) {
     if (!esFoto(datos)) return false;
     const a = db.prepare('SELECT * FROM articulos WHERE id = ?').get(id);
     if (!a || claveDe(a) !== clave) return false;
+    if (cual === 'tapa' && a.tapa_via === 'descartada' && !a.tapa) return false; // la sacaron a mano en esta PC
     const archivo = a[cual] || `${id}_${cual}.jpg`;
     const destino = path.join(LOCAL, archivo);
     if (a[cual] && fs.existsSync(destino)) return false;
@@ -128,6 +129,20 @@ function crear(db) {
       const a = db.prepare('SELECT * FROM articulos WHERE id = ?').get(id);
       if (a) for (const cual of ['tapa', 'contratapa']) await subir(a, cual, reemplazar);
     } catch (e) { estado.error = e.message; } // la próxima pasada la vuelve a intentar
+  }
+
+  /** Tapa descartada a mano: se borra de la carpeta común solo si es la misma foto que había en esta PC */
+  async function descartar(a, cuales) {
+    if (!DIR) return;
+    try {
+      for (const cual of cuales) {
+        if (!a[cual]) continue;
+        const nombre = `${claveDe(a)}_${cual}.jpg`, comun = path.join(DIR, nombre);
+        const mia = await fsp.readFile(path.join(LOCAL, a[cual])).catch(() => null);
+        const suya = await drive(() => fsp.readFile(comun)).catch(() => null);
+        if (mia && suya && mia.equals(suya)) { await drive(() => fsp.rm(comun, { force: true })); enDrive.delete(nombre); }
+      }
+    } catch (e) { estado.error = e.message; }
   }
 
   /** Lo que ya buscaron las otras PCs (aunque no lo hayan encontrado) no se vuelve a buscar acá */
@@ -214,7 +229,7 @@ function crear(db) {
 
   // Cada PC recorre la lista en un sentido, así dos abiertas a la vez no buscan lo mismo
   const sentido = huella(PC)[0] % 2 ? 'ASC' : 'DESC';
-  return { estado, arrancar, pasada, traer, publicar, sentido };
+  return { estado, arrancar, pasada, traer, publicar, descartar, sentido };
 }
 
 module.exports = { crear, claveDe };

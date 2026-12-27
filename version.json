@@ -1,7 +1,7 @@
 {
- "version": "2026.12.27.4",
- "fecha": "2026-12-27T17:10:28.396Z",
- "notas": "Icono nuevo, con borde claro para que se vea en la barra y en el escritorio",
+ "version": "2026.12.27.5",
+ "fecha": "2026-12-27T17:14:47.763Z",
+ "notas": "Revisar tapas: F4 es esta, F8 no es (no vuelve a aparecer)",
  "fuente": "https://raw.githubusercontent.com/covacichmartin-cpu/canta-claro/main/",
  "archivos": {
   "DETENER.vbs": "0bbe04535b8b15d14b41bf220a423f927d45c4f3b6c2b466747616209b5dab89",
@@ -9,12 +9,12 @@
   "INICIAR.vbs": "479d63b40e134aa8dfb4d698cb370c89a7be3ef34783b19bc96921d5e87bce26",
   "LEEME.md": "e8c944616c19bd5bb23a3be428dccf95745c5ea91044ffeb08dfbe0426a02648",
   "package.json": "f4370ebf2b43a088823f0a948ecdb92b8fef75064e27655418a6963ae411686b",
-  "public/admin.js": "add3d611435fb78eb7fa0fffbf6032aff75acbbb75def36a60bedfea6229f72e",
+  "public/admin.js": "e017e9915ec793164e19d6ea8ad52d9de7d6ef548f05cb5003b2172b2bc81818",
   "public/comun.js": "00f88b0915d5e55f82420760bf023847d3191652fe815ebaa4292c68f047ca61",
   "public/icono.ico": "57b359f91b7ed15728b621bc60ed3e1247a338e2611de8de9431aaeaf99579ee",
   "public/index.html": "f47f128a80ada69f61fab87ee7ca820a8ab7bb03d4beb82efe5f4e0a20d4a5b6",
   "public/styles.css": "c33ede2bf05b9f81eeec4475bf1fef415ebf29e7376fe95c833c18bac346428b",
-  "public/teclado.js": "c618af3123075ef13b0e8d6c13538ae114f1e6e9d5080136f993e180a3d182d8",
+  "public/teclado.js": "0a13cb3a1cf930e71cbb1dbfeec9af3c7f6d3f9d87738d1bb75b9704292317a6",
   "public/tienda.html": "c543ca332eead57ea7ce18afd14eeeb7d3bc1666cf5db089089fce0af157bde9",
   "src/actualizar.js": "a7ec06aedf364e3aa6fa81d7f33e3a70180f10bb6ccb727af062897c7b943b6b",
   "src/armar2019.js": "0d67d304653669f7ff857654eab4383e904d602bea98ca693bcd2a06a0eaf0a6",
@@ -29,7 +29,7 @@
   "src/importar_movst.js": "2e88533c73aac522084e9276dcb5d414fe4b26fa4b345b653bcb23a9afa99686",
   "src/pdf.js": "af1b54362d9a6480dc3872f4cc109134b25a8c359f86fe017b556d7bd8cbd1f3",
   "src/publicar.js": "31fdaf63dc16a3113d44849cb59f07d3a8c67b847373d192cd8c84bf54a5ddb0",
-  "src/server.js": "1a409ec3c4fb761d00d5c087f76857ed7a022550bb350d770eb7fcf61c597e92",
-  "src/tapas_compartidas.js": "6b3c154ef81ac29c012a0a790088cd1fba6add5aed82cb644794a6b022f1874c"
+  "src/server.js": "2b3f357dc37f63809cb7c4beb26ed850e772a958c8aebe211046eaa0e24e0c9f",
+  "src/tapas_compartidas.js": "0d2b4c611925d80770b6c63f8d416cb838e559099c946c4215bfe05a39ac4ae3"
  }
 }

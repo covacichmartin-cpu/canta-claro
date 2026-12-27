@@ -204,6 +204,9 @@ async function abrirFicha(id, foco) {
         ${a.contratapa ? `<figure><img src="/tapas/${esc(a.contratapa)}?v=${Date.now()}" alt="Contratapa"><figcaption>Contratapa <kbd>F3</kbd></figcaption></figure>` : ''}
         ${a.tapa ? '' : '<p class="muted" style="margin:0">Sin fotos todavía.</p>'}
       </div>
+      ${a.tapa_via === 'revisar' ? `<div class="row revisar-tapa" style="margin-top:8px"><b>¿Es la tapa de este disco?</b>
+        <button class="btn primary" id="bt-ok">Sí, es esta <kbd>F4</kbd></button>
+        <button class="btn" id="bt-no">No es, sacarla <kbd>F8</kbd></button></div>` : ''}
       <div class="row" style="margin-top:8px" ${a.tipo === 'CS' ? 'hidden' : ''}><button class="btn" id="btapas">${a.tapa ? 'Volver a buscar las fotos' : 'Buscar tapa y contratapa'} <kbd>F9</kbd></button></div>
       ${a.tapa && a.mb_release ? `<p class="note">Tapa: ${fuenteFoto(a.mb_release)}${a.contratapa ? ` · Contratapa: ${fuenteFoto(a.contratapa_origen || a.mb_release)}` : ''}.${a.tapa_via === 'nombre' ? ' <b>Se encontró por artista y título, no por código de barras: fijate que sea el mismo disco.</b>' : ''}${a.tapa_via === 'revisar' ? ' <b class="revisar">PARA REVISAR: salió de la segunda búsqueda, menos estricta. Puede ser de otra edición o de otro disco.</b>' : ''}</p>` : ''}
     </section>
@@ -291,6 +294,7 @@ async function abrirFicha(id, foco) {
   };
   $('#glp1').onclick = () => lista(1, $('#lp1'));
   $('#glp2').onclick = () => lista(2, $('#lp2'));
+  if ($('#bt-ok')) { $('#bt-ok').onclick = () => revisarTapa(id, true); $('#bt-no').onclick = () => revisarTapa(id, false); }
   $('#btapas').onclick = async (e) => {
     const b = $('#btapas'), antes = b.innerHTML;
     b.disabled = true; b.textContent = 'Buscando… (puede tardar unos segundos)';
@@ -356,6 +360,24 @@ function refrescar(id) {
   const enfocado = document.activeElement && document.activeElement.id;
   abrirFicha(id).then(() => { if (enfocado && $('#' + enfocado)) $('#' + enfocado).focus(); });
   buscar(true); cargarMeta();
+}
+// Tapas "para revisar": aprobar o sacar, y pasar enseguida al disco que sigue en la lista
+let revisando = false;
+async function revisarTapa(id, ok) {
+  if (revisando) return;
+  revisando = true;
+  try {
+    const filas = filasLista(), i = filas.findIndex((tr) => Number(tr.dataset.id) === id);
+    const sigue = i >= 0 && filas[i + 1] ? Number(filas[i + 1].dataset.id) : null;
+    await api(`/api/tapas/${id}/revision`, { method: 'POST', body: { ok } });
+    toast(ok ? 'Tapa aprobada' : 'Tapa sacada: no vuelve a aparecer');
+    await buscar(true); cargarMeta(); estadoTapas();
+    if (sigue && filasLista().some((tr) => Number(tr.dataset.id) === sigue)) {
+      estado.cursor = filasLista().findIndex((tr) => Number(tr.dataset.id) === sigue); marcarCursor(false);
+      await abrirFicha(sigue);
+    } else if (ok) await abrirFicha(id); else cerrarFicha();
+  } catch (e) { toast(e.message, true); }
+  finally { revisando = false; }
 }
 function fichaAbierta() { return $('#drawer').classList.contains('open'); }
 function cerrarFicha() {

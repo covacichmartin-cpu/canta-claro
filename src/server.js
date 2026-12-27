@@ -44,7 +44,7 @@ db.exec('CREATE INDEX IF NOT EXISTS ix_mov_art ON movimientos_stock(articulo_id)
 try { require('./importar_movst').cargarSiFalta(db); } catch (e) { console.error('No se pudo cargar el historial de movimientos de Canta Claro (sistema viejo):', e.message); }
 const TAPAS = path.join(DATA_DIR, 'tapas');
 // Tapas compartidas entre las PCs por el Drive. Si algo falla, el programa sigue con las de esta PC.
-let compartidas = { estado: { activo: false }, sentido: 'ASC', arrancar: async () => {}, traer: async () => false, publicar: async () => {} };
+let compartidas = { estado: { activo: false }, sentido: 'ASC', arrancar: async () => {}, traer: async () => false, publicar: async () => {}, descartar: async () => {} };
 try { compartidas = require('./tapas_compartidas').crear(db); } catch (e) { console.error('Sin tapas compartidas:', e.message); }
 
 const PORT = Number(process.env.PORT) || 3019;
@@ -597,6 +597,25 @@ async function api(req, res, m, p, q) {
     catch (e) { return send(res, e.claveMala ? 400 : 502, { error: e.claveMala ? 'Discogs no acepta esa clave. Fijate que esté copiada completa.' : 'No se pudo probar la clave (¿hay internet?)' }); }
     buscadorTapas.claveMala = false;
     buscadorTapas.despertar();
+    return send(res, 200, { ok: true });
+  }
+
+  // Tapa "para revisar": ok = es la de este disco; si no, se saca y no vuelve a aparecer
+  if (m === 'POST' && (r = p.match(/^\/api\/tapas\/(\d+)\/revision$/))) {
+    const id = Number(r[1]);
+    const a = articulo(id);
+    if (!a) return send(res, 404, { error: 'No existe el artículo' });
+    if (a.tapa_via !== 'revisar') return send(res, 409, { error: 'Esta tapa no estaba para revisar' });
+    const b = await body(req);
+    if (b.ok) {
+      db.prepare("UPDATE articulos SET tapa_via = 'revisada' WHERE id = ?").run(id);
+      return send(res, 200, { ok: true });
+    }
+    // la contratapa se saca solo si vino con esa misma tapa
+    const conContra = a.contratapa && a.contratapa_origen && a.contratapa_origen === a.mb_release;
+    await compartidas.descartar(a, conContra ? ['tapa', 'contratapa'] : ['tapa']);
+    for (const f of [a.tapa, conContra ? a.contratapa : null]) if (f) fs.rmSync(path.join(TAPAS, f), { force: true });
+    db.prepare(`UPDATE articulos SET tapa = NULL, mb_release = NULL, tapa_via = 'descartada', tapa_ronda = MAX(COALESCE(tapa_ronda, 0), 4)${conContra ? ', contratapa = NULL, contratapa_origen = NULL' : ''} WHERE id = ?`).run(id);
     return send(res, 200, { ok: true });
   }
 

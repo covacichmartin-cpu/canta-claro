@@ -56,6 +56,8 @@ const TECLAS_FICHA = [
   { tecla: 'F2', texto: 'Ver tapa', hacer: () => verFoto('Tapa') },
   { tecla: 'F3', texto: 'Ver contratapa', hacer: () => verFoto('Contratapa') },
   { tecla: 'F9', texto: 'Buscar fotos', hacer: () => $('#btapas') && $('#btapas').click() },
+  { tecla: 'F4', texto: 'Tapa bien', hacer: () => $('#bt-ok') && $('#bt-ok').click() },
+  { tecla: 'F8', texto: 'Tapa no es', hacer: () => $('#bt-no') && $('#bt-no').click() },
 ];
 const TECLAS_MOV = [
   { tecla: 'Esc', texto: 'Volver al catálogo', hacer: () => escapeMov() },
@@ -134,6 +136,8 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'F2') { e.preventDefault(); verFoto('Tapa'); }
     else if (k === 'F3') { e.preventDefault(); verFoto('Contratapa'); }
     else if (k === 'F9') { e.preventDefault(); $('#btapas') && $('#btapas').click(); }
+    else if (k === 'F4') { e.preventDefault(); $('#bt-ok') && $('#bt-ok').click(); }
+    else if (k === 'F8') { e.preventDefault(); $('#bt-no') && $('#bt-no').click(); }
     else if (k === 'F7') { e.preventDefault(); $('#vermovs') && $('#vermovs').click(); }
     else if (/^F\d+$/.test(k)) e.preventDefault();
     return;
@@ -247,6 +251,7 @@ function ayuda() {
       <tr><td><kbd>F7</kbd></td><td>Ver todos los movimientos del artículo</td></tr>
       <tr><td><kbd>F9</kbd></td><td>Buscar tapa y contratapa</td></tr>
       <tr><td><kbd>F2</kbd> / <kbd>F3</kbd></td><td>Ver grande la tapa / la contratapa</td></tr>
+      <tr><td><kbd>F4</kbd> / <kbd>F8</kbd></td><td>Tapa para revisar: es esta / no es (la saca y pasa al disco siguiente)</td></tr>
       <tr><th colspan="2">En Movimientos (F11)</th></tr>
       <tr><td><kbd>Tab</kbd> / <kbd>Enter</kbd></td><td>Pasar de un filtro a otro (fechas, tipo, origen, orden, buscar)</td></tr>
       <tr><td><kbd>RePág</kbd> <kbd>AvPág</kbd></td><td>Subir / bajar una pantalla (la lista es una sola, sin páginas) · <kbd>↑</kbd> <kbd>↓</kbd> de a una fila</td></tr>
