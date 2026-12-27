@@ -4,7 +4,7 @@
 '  - sin config.ini (carpeta de Drive): puerto 3019 y datos en %LOCALAPPDATA%\CantaClaro2019.
 ' Arranca el servidor oculto si hace falta y lo apaga cuando se cierra la ventana.
 Option Explicit
-Dim sh, fso, env, dir, raiz, cfg, node, url, datos, nombre, puerto, edge, perfil, i, t0, yaAndaba
+Dim sh, fso, env, dir, raiz, cfg, node, url, api, datos, nombre, puerto, edge, perfil, i, t0, yaAndaba
 Dim actualizo, ok
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -42,6 +42,8 @@ If fso.FileExists(cfg) Then
 End If
 
 url = "http://localhost:" & puerto & "/"
+' Las consultas internas van directo a 127.0.0.1: "localhost" prueba antes ::1 y en Windows eso demora unos 2 segundos
+api = "http://127.0.0.1:" & puerto & "/"
 perfil = datos & "\ventana"
 If Not fso.FolderExists(datos) Then fso.CreateFolder datos
 env("PORT") = puerto
@@ -61,7 +63,7 @@ Function Anda()
   Dim h
   Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
   h.setTimeouts 1000, 1000, 3000, 3000
-  h.open "GET", url & "api/meta", False
+  h.open "GET", api & "api/meta", False
   h.send
   Anda = (Err.Number = 0 And h.status = 200)
   On Error GoTo 0
@@ -72,7 +74,7 @@ Sub Apagar()
   Dim h
   Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
   h.setTimeouts 2000, 2000, 60000, 60000
-  h.open "POST", url & "api/apagar", False
+  h.open "POST", api & "api/apagar", False
   h.send
   On Error GoTo 0
 End Sub
@@ -81,34 +83,49 @@ Function Correr(args, esperar)
   Correr = sh.Run("cmd /c """ & Q(node) & " --no-warnings " & args & " >> " & Q(datos & "\servidor.log") & " 2>&1""", 0, esperar)
 End Function
 
-' Cuantos servidores de esta carpeta estan corriendo (el que se esta apagando cuenta)
-Function Servidores()
+' Cuantos procesos de esta carpeta hay corriendo: servidores (llevan la carpeta del programa como argumento)
+' o lanzadores (este mismo INICIAR.vbs). -1 si no se pudo averiguar.
+Function Contar(exe, marca)
   On Error Resume Next
   Dim w, p, n
   n = 0
   Set w = GetObject("winmgmts:\\.\root\cimv2")
-  For Each p In w.ExecQuery("SELECT CommandLine FROM Win32_Process WHERE Name = 'node.exe'")
-    If InStr(1, p.CommandLine, "src\server.js", 1) > 0 And InStr(1, p.CommandLine, dir, 1) > 0 Then n = n + 1
+  For Each p In w.ExecQuery("SELECT CommandLine FROM Win32_Process WHERE Name = '" & exe & "'")
+    If InStr(1, p.CommandLine, marca, 1) > 0 Then n = n + 1
   Next
   If Err.Number <> 0 Then n = -1
-  Servidores = n
+  Contar = n
   On Error GoTo 0
+End Function
+Function Servidores()
+  Servidores = Contar("node.exe", "src\server.js " & Q(dir))
 End Function
 
 Function Arrancar()
-  Correr "src\server.js", False
+  Dim t, ultimo
+  ' Si todavia se esta apagando el anterior (guarda la copia al cerrar), se espera a que termine
+  t = Now
+  Do While Servidores() > 0 And DateDiff("s", t, Now) < 120
+    WScript.Sleep 1000
+  Loop
+  Correr "src\server.js " & Q(dir), False
+  ultimo = Now
+  Arrancar = False
   ' Hasta 15 minutos (lo normal son segundos; si no hay base, la arma desde BACKUP-2019).
-  ' Si el anterior todavia se estaba apagando (guarda la copia al cerrar), el nuevo no pudo arrancar:
-  ' cada 10 segundos, si no queda ninguno corriendo, se lanza otra vez.
-  For i = 1 To 1800
+  ' Si no quedo ninguno corriendo (por ejemplo, el puerto estaba ocupado), se lanza otra vez cada 10 segundos.
+  t = Now
+  Do While DateDiff("s", t, Now) < 900
     WScript.Sleep 500
-    If Anda() Then Exit For
-    If i Mod 20 = 0 Then
-      If Servidores() = 0 Then Correr "src\server.js", False
+    If Anda() Then Arrancar = True: Exit Do
+    If DateDiff("s", ultimo, Now) >= 10 Then
+      If Servidores() = 0 Then Correr "src\server.js " & Q(dir), False
+      ultimo = Now
     End If
-  Next
-  Arrancar = Anda()
+  Loop
 End Function
+
+' Un solo lanzador a la vez: si ya hay otro abriendo el sistema (doble clic repetido), este no hace nada
+If Contar("wscript.exe", WScript.ScriptFullName) > 1 And Not Anda() Then WScript.Quit 0
 
 yaAndaba = Anda()
 If Not yaAndaba Then
@@ -140,5 +157,5 @@ sh.Run Q(edge) & " --app=" & url & " --user-data-dir=" & Q(perfil) & " --no-firs
 ' Si volvio enseguida es porque la ventana ya estaba abierta (doble clic repetido): no apagar
 If Abs(Timer - t0) < 4 Then WScript.Quit 0
 
-' Se cerro la ventana: apagar el servidor (hace la copia de seguridad al cerrar)
+' Se cerro la ventana: apagar el servidor (contesta enseguida y guarda la copia de seguridad despues, sin atender mas)
 Apagar

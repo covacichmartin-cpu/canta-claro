@@ -1,12 +1,12 @@
 {
- "version": "2026.12.26.2",
- "fecha": "2026-12-27T00:30:44.972Z",
- "notas": "Arranque mas rapido: la copia diaria va aparte y el acceso directo reintenta si el anterior se estaba cerrando",
+ "version": "2026.12.27.1",
+ "fecha": "2026-12-27T14:08:34.497Z",
+ "notas": "Arranque y cierre más rápidos: sin carrera al volver a abrir, un solo lanzador, copia al cerrar en segundo plano",
  "fuente": "https://raw.githubusercontent.com/covacichmartin-cpu/canta-claro/main/",
  "archivos": {
-  "DETENER.vbs": "fd7ade9708f690114dcb3f1ea2a1c2b25590a87023784e58da06f5da766e76e5",
+  "DETENER.vbs": "e25504581994e23a444704c6fbe94a1e54bf0fe5230cb5306b17e9bd1f7e5a23",
   "INICIAR.bat": "f4224dfc26e2fc469f50b491fa86fcc95621d81e1379f025fe4893812aa548ac",
-  "INICIAR.vbs": "ee84ef7adaf898d966d25908619706f3032ca4cdbe6d65c739a1e9716d5ecc58",
+  "INICIAR.vbs": "a332069c4327bdb1f907419a9114184eedbd5bc280f2c11c4eae029300192142",
   "LEEME.md": "e8c944616c19bd5bb23a3be428dccf95745c5ea91044ffeb08dfbe0426a02648",
   "package.json": "f4370ebf2b43a088823f0a948ecdb92b8fef75064e27655418a6963ae411686b",
   "public/admin.js": "8fa6d654c53b432964e1125a78957569380a5e792b2305a154bfc7eff28f8330",
@@ -19,7 +19,7 @@
   "src/actualizar.js": "a7ec06aedf364e3aa6fa81d7f33e3a70180f10bb6ccb727af062897c7b943b6b",
   "src/armar2019.js": "0d67d304653669f7ff857654eab4383e904d602bea98ca693bcd2a06a0eaf0a6",
   "src/buscar_tapas.js": "86d18861221246f6a06554597a66be467576ff23d0d187efb76ee90c395a19a7",
-  "src/copia.js": "cba695fba78d378d97e6d258ca88290382d909d4ac8f4ce5de8c8445b0147078",
+  "src/copia.js": "0e2ca6a283549b68815cd31edc82690c8276af45ad01b50d0a5c9bf5458c259b",
   "src/crear_icono.js": "7774255b1c9d2a065181ed88e3a2da4bfd217cc3c66d56d21095521d2a566185",
   "src/db.js": "f745dce36e1427d13b25e1dc432c16dafc32217ba4c9a190fd39c3696f1d9c48",
   "src/dbf.js": "0639e4e0103f8827d3d6699e90b684793d29c4f5efbcbbbc5de553a568dd7367",
@@ -29,7 +29,7 @@
   "src/importar_movst.js": "2e88533c73aac522084e9276dcb5d414fe4b26fa4b345b653bcb23a9afa99686",
   "src/pdf.js": "af1b54362d9a6480dc3872f4cc109134b25a8c359f86fe017b556d7bd8cbd1f3",
   "src/publicar.js": "31fdaf63dc16a3113d44849cb59f07d3a8c67b847373d192cd8c84bf54a5ddb0",
-  "src/server.js": "2bf538673977e9ab38fe555204ebb23865ca7a1757a686f4ec3c8adef8b8a5fb",
+  "src/server.js": "ac6674aee4834bdacdf7aa9731d09de481d59cf3fb13ca5f5d0103e31af3a723",
   "src/tapas_compartidas.js": "e78842e53c8b184a6705470034c75976a580f216883e3247d7daf306a27a6885"
  }
 }

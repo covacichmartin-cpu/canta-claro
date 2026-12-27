@@ -37,10 +37,17 @@ function hacerCopia(motivo = 'manual') {
   const tapasCopia = path.join(COPIAS_DIR, 'tapas');
   if (fs.existsSync(tapas)) {
     fs.mkdirSync(tapasCopia, { recursive: true });
+    // Rápido aunque haya miles: se lista la copia una sola vez y solo se miran las fotos nuevas o cambiadas
+    // desde la última copia (la fecha queda en .ultima). Ante la duda, se copia.
+    const marca = path.join(tapasCopia, '.ultima');
+    let desde = 0;
+    try { desde = Number(fs.readFileSync(marca, 'utf8')) || 0; } catch {}
+    const inicio = Date.now(), hay = new Set(fs.readdirSync(tapasCopia));
     for (const n of fs.readdirSync(tapas)) {
-      const o = path.join(tapas, n), d = path.join(tapasCopia, n);
-      try { if (!fs.existsSync(d) || fs.statSync(d).size !== fs.statSync(o).size) fs.copyFileSync(o, d); } catch {}
+      const o = path.join(tapas, n);
+      try { if (!hay.has(n) || fs.statSync(o).mtimeMs >= desde - 60000) fs.copyFileSync(o, path.join(tapasCopia, n)); } catch {}
     }
+    try { fs.writeFileSync(marca, String(inicio)); } catch {}
   }
   fs.writeFileSync(path.join(destino, 'LEEME.txt'),
     `Copia de seguridad de Canta Claro (${motivo}), ${new Date().toLocaleString('es-AR')}.\r\n` +

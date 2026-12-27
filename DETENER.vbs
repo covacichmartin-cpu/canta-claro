@@ -18,7 +18,7 @@ End If
 On Error Resume Next
 Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
 h.setTimeouts 2000, 2000, 60000, 60000
-h.open "POST", "http://localhost:" & puerto & "/api/apagar", False
+h.open "POST", "http://127.0.0.1:" & puerto & "/api/apagar", False
 h.send
 ok = (Err.Number = 0 And h.status = 200)
 On Error GoTo 0

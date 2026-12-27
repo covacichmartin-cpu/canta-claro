@@ -236,6 +236,8 @@ const TOTALES_MOV = `COUNT(*) n,
 async function api(req, res, m, p, q) {
   let r;
 
+  // Mientras se apaga no se lo da por abierto (así el acceso directo arranca otro en vez de abrir una ventana vacía)
+  if (m === 'GET' && p === '/api/meta' && apagando) return send(res, 503, { error: 'Se está cerrando' });
   if (m === 'GET' && p === '/api/meta') {
     return send(res, 200, {
       tipos: db.prepare('SELECT tipo, COUNT(*) n FROM articulos GROUP BY tipo ORDER BY n DESC').all().map((t) => ({ ...t, nombre: TIPOS[t.tipo] || t.tipo })),
@@ -762,10 +764,18 @@ async function api(req, res, m, p, q) {
   }
 
   // Apagado (lo llama INICIAR.vbs al cerrar la ventana, y DETENER.vbs)
+  // Contesta enseguida, deja de atender (libera el puerto) y recién ahí guarda la copia al cerrar y termina
   if (m === 'POST' && p === '/api/apagar') {
-    try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
-    send(res, 200, { ok: true });
-    setTimeout(() => { try { db.close(); } catch {} process.exit(0); }, 300);
+    if (apagando) return send(res, 200, { ok: true });
+    apagando = true;
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+    res.end(JSON.stringify({ ok: true }));
+    servidor.close();
+    setTimeout(() => {
+      try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
+      try { db.close(); } catch {}
+      process.exit(0);
+    }, 200);
     return;
   }
 
@@ -837,6 +847,7 @@ function archivo(res, base, rel) {
   fs.createReadStream(f).pipe(res);
 }
 
+let apagando = false;
 const servidor = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = decodeURIComponent(u.pathname), m = req.method;
