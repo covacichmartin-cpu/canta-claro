@@ -26,7 +26,7 @@ function stockTag(a) {
 // "Con stock y tapa" / "Con stock, sin tapa" son dos filtros juntos: stock y foto
 function stockYTapa(p) {
   const s = p.get('stock');
-  if (s === 'con-tapa' || s === 'con-sintapa') { p.set('stock', 'con'); p.set('foto', s === 'con-tapa' ? '1' : '0'); }
+  if (s === 'con-tapa' || s === 'con-sintapa') { p.set('stock', 'con'); if (!['revisar', 'pack'].includes(p.get('foto'))) p.set('foto', s === 'con-tapa' ? '1' : '0'); }
   return p;
 }
 function filtrosActuales() {
@@ -35,6 +35,7 @@ function filtrosActuales() {
   if ($('#extra').value === 'ml') p.set('ml', '1');
   if ($('#extra').value === 'foto') p.set('foto', '1');
   if ($('#extra').value === 'sinfoto') p.set('foto', '0');
+  if (['revisar', 'pack'].includes($('#extra').value)) p.set('foto', $('#extra').value);
   if ($('#extra').value === 'barras') p.set('barras', '1');
   if ($('#extra').value === 'sinbarras') p.set('barras', '0');
   if ($('#extra').value === 'p2026') p.set('p2026', '1');
@@ -204,7 +205,7 @@ async function abrirFicha(id, foco) {
         ${a.tapa ? '' : '<p class="muted" style="margin:0">Sin fotos todavía.</p>'}
       </div>
       <div class="row" style="margin-top:8px" ${a.tipo === 'CS' ? 'hidden' : ''}><button class="btn" id="btapas">${a.tapa ? 'Volver a buscar las fotos' : 'Buscar tapa y contratapa'} <kbd>F9</kbd></button></div>
-      ${a.tapa && a.mb_release ? `<p class="note">Tapa: ${fuenteFoto(a.mb_release)}${a.contratapa ? ` · Contratapa: ${fuenteFoto(a.contratapa_origen || a.mb_release)}` : ''}.${a.tapa_via === 'nombre' ? ' <b>Se encontró por artista y título, no por código de barras: fijate que sea el mismo disco.</b>' : ''}</p>` : ''}
+      ${a.tapa && a.mb_release ? `<p class="note">Tapa: ${fuenteFoto(a.mb_release)}${a.contratapa ? ` · Contratapa: ${fuenteFoto(a.contratapa_origen || a.mb_release)}` : ''}.${a.tapa_via === 'nombre' ? ' <b>Se encontró por artista y título, no por código de barras: fijate que sea el mismo disco.</b>' : ''}${a.tapa_via === 'revisar' ? ' <b class="revisar">PARA REVISAR: salió de la segunda búsqueda, menos estricta. Puede ser de otra edición o de otro disco.</b>' : ''}</p>` : ''}
     </section>
     <section>
       <h3>Datos</h3>
@@ -559,8 +560,13 @@ $('#qp').addEventListener('input', debounce(buscarPrecios));
 async function estadoTapas() {
   try {
     const t = await api('/api/tapas/estado');
-    $('#tapas-estado').textContent = `Tapas: ${entero(t.con_foto)} · Contratapas: ${entero(t.con_contratapa)}` +
-      (t.activo && t.pendientes ? ` · ${t.pendientes_stock ? `buscando primero los discos con stock (quedan ${entero(t.pendientes_stock)})` : `buscando solas las que faltan (quedan ${entero(t.pendientes)})`}${!t.error ? '' : t.sin_internet ? ' · no hay internet, sigue sola cuando vuelva' : ' · un sitio de fotos no contestó, reintenta sola'}` : '') +
+    // Solo los discos con stock: son los únicos que se buscan
+    const faltan = (t.pendientes || 0) + (t.pendientes_flojo || 0);
+    $('#tapas-estado').textContent = `Discos con stock: ${entero(t.con_foto)} con tapa` +
+      (t.para_revisar ? ` (${entero(t.para_revisar)} para revisar)` : '') + ` · ${entero(t.con_contratapa)} con contratapa` +
+      (t.activo && faltan ? ` · buscando ${t.pendientes ? '' : 'de nuevo, menos estricto, '}(quedan ${entero(faltan)})${!t.error ? '' : t.sin_internet ? ' · no hay internet, sigue sola cuando vuelva' : ' · un sitio de fotos no contestó, reintenta sola'}` : '') +
+      (t.no_encontradas ? ` · ${entero(t.no_encontradas)} sin encontrar` : '') +
+      (t.packs ? ` · ${entero(t.packs)} packs para sacar foto` : '') +
       (t.discogs === 'mala' ? ' · la clave de Discogs no anda (F8)' : t.discogs === 'falta' ? ' · falta la clave de Discogs (F8)' : '');
   } catch {}
 }

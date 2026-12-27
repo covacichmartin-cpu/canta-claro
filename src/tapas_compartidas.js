@@ -139,7 +139,7 @@ function crear(db) {
       try { d = JSON.parse(await drive(() => fsp.readFile(path.join(ESTADO, f), 'utf8'))); } catch (e) { if (e.lento) throw e; continue; }
       for (const [clave, x] of Object.entries(d?.discos || {})) {
         const r = Number(x.r);
-        if (r === 2 || r === 3) rondas.set(clave, Math.max(rondas.get(clave) || 0, r));
+        if (r >= 2 && r <= 4) rondas.set(clave, Math.max(rondas.get(clave) || 0, r));
         const y = o.get(clave) || {};
         for (const k of ['t', 'v', 'c']) if (!y[k] && typeof x[k] === 'string') y[k] = x[k];
         o.set(clave, y);

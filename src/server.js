@@ -105,6 +105,8 @@ function filtros(q) {
   if (q.get('ml') === '1') where.push('ml_estado IS NOT NULL');
   if (q.get('foto') === '1') where.push('tapa IS NOT NULL');
   if (q.get('foto') === '0') where.push('tapa IS NULL');
+  if (q.get('foto') === 'revisar') where.push("tapa_via = 'revisar'");
+  if (q.get('foto') === 'pack') where.push(`tapa IS NULL AND ${PACK}`);
   if (q.get('p2026') === '1') where.push('precio_2026 IS NOT NULL');
   if (q.get('barras') === '1') where.push("TRIM(COALESCE(upc, '')) <> ''");
   if (q.get('barras') === '0') where.push("TRIM(COALESCE(upc, '')) = ''");
@@ -575,10 +577,15 @@ async function api(req, res, m, p, q) {
 
   // Cómo va la búsqueda automática de tapas
   if (m === 'GET' && p === '/api/tapas/estado') {
+    // Todo cuenta solo los discos con stock (los casetes no se buscan)
     const ronda = buscadorTapas.conDiscogs() ? 3 : 2;
     const c = db.prepare(`SELECT SUM(tapa IS NOT NULL) con_foto, SUM(contratapa IS NOT NULL) con_contratapa,
-        SUM(${faltaBuscar(ronda)}) pendientes, SUM(COALESCE(stock, 0) > 0 AND ${faltaBuscar(ronda)}) pendientes_stock,
-        SUM(tapa IS NULL AND tapa_buscada IS NOT NULL) no_encontradas FROM articulos`).get();
+        SUM(tapa_via = 'revisar') para_revisar,
+        SUM(${faltaBuscar(ronda)}) pendientes, SUM(${faltaFlojo(ronda)} AND NOT ${PACK}) pendientes_flojo,
+        SUM(tapa IS NULL AND NOT ${faltaBuscar(ronda)} AND NOT ${faltaFlojo(ronda)} AND NOT ${PACK}) no_encontradas,
+        SUM(tapa IS NULL AND ${PACK}) packs
+      FROM articulos WHERE COALESCE(stock, 0) > 0 AND tipo <> 'CS'`).get();
+    c.pendientes_stock = c.pendientes; // nombre viejo
     const discogs = !tapas.leerClave() ? 'falta' : buscadorTapas.claveMala ? 'mala' : 'ok';
     return send(res, 200, { ...c, ...buscadorTapas.estado, discogs, compartidas: compartidas.estado });
   }
@@ -803,16 +810,20 @@ async function api(req, res, m, p, q) {
 // ---------- búsqueda automática de tapas ----------
 // Mientras el programa está abierto, va bajando de a una las tapas que faltan (cada sitio pide ir despacio).
 // Primero los que tienen stock, después los que tienen código de barras. Los casetes no se buscan (pedido del dueño).
-// tapa_ronda dice hasta dónde se buscó cada uno: 2 = en todos lados menos Discogs, 3 = también en Discogs.
+// Solo se buscan los discos CON STOCK (pedido del dueño): si uno pasa a tener stock, entra en la búsqueda.
+// tapa_ronda dice hasta dónde se buscó cada uno: 2 = en todos lados menos Discogs, 3 = también en Discogs,
+// 4 = también la segunda búsqueda, menos estricta (lo que encuentra queda "para revisar").
 // Al cargar la clave de Discogs (F8) se vuelve a pasar, solo por Discogs, por los que quedaron sin tapa o sin contratapa.
 // Lo ya buscado no se repite solo (F9 en la ficha lo reintenta).
-const faltaBuscar = (ronda) => `(tipo <> 'CS' AND COALESCE(tapa_ronda, 0) < ${ronda} AND (tapa IS NULL${ronda === 3 ? " OR (contratapa IS NULL AND length(upc) IN (12, 13) AND upc NOT GLOB '*[^0-9]*')" : ''}))`;
+const faltaBuscar = (ronda) => `(COALESCE(stock, 0) > 0 AND tipo <> 'CS' AND COALESCE(tapa_ronda, 0) < ${ronda} AND (tapa IS NULL${ronda === 3 ? " OR (contratapa IS NULL AND length(upc) IN (12, 13) AND upc NOT GLOB '*[^0-9]*')" : ''}))`;
+const PACK = "(UPPER(TRIM(COALESCE(sello_nro, ''))) LIKE 'PACK %' OR UPPER(artista || ' ' || titulo) LIKE '%EN OFERTA%' OR UPPER(artista || ' ' || titulo) LIKE '%PELICULA OFERTA%' OR UPPER(artista || ' ' || titulo) LIKE '%TEMPORADA COMPLETA%' OR UPPER(artista || ' ' || titulo) LIKE '%EN PACK%')";
+const faltaFlojo = (ronda) => `(COALESCE(stock, 0) > 0 AND tipo <> 'CS' AND tapa IS NULL AND COALESCE(tapa_ronda, 0) >= ${ronda} AND COALESCE(tapa_ronda, 0) < 4)`;
 const buscadorTapas = {
   estado: { activo: process.env.CANTACLARO_SIN_TAPAS !== '1', buscadas: 0, encontradas: 0, contratapas: 0, actual: null, error: null },
   claveMala: false,
   conDiscogs() { return !this.claveMala && !!tapas.leerClave(); },
-  marcar(id, r) {
-    const ronda = r && r.conDiscogs && !r.claveMala ? 3 : 2;
+  marcar(id, r, flojo = false) {
+    const ronda = flojo ? 4 : r && r.conDiscogs && !r.claveMala ? 3 : 2;
     db.prepare("UPDATE articulos SET tapa_buscada = datetime('now','localtime'), tapa_ronda = MAX(COALESCE(tapa_ronda, 0), ?) WHERE id = ?").run(ronda, id);
   },
   despertar: () => {},
@@ -820,25 +831,28 @@ const buscadorTapas = {
     const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     const siguiente = (ronda) => db.prepare(`SELECT * FROM articulos WHERE ${faltaBuscar(ronda)}
       ORDER BY (COALESCE(stock, 0) > 0) DESC, (tapa IS NULL) DESC, (tipo IN ('CD', 'LP')) DESC, (length(upc) IN (12, 13) AND upc NOT GLOB '*[^0-9]*') DESC, id ${compartidas.sentido} LIMIT 1`).get();
+    const siguienteFlojo = (ronda) => db.prepare(`SELECT * FROM articulos WHERE ${faltaFlojo(ronda)} AND NOT ${PACK}
+      ORDER BY (tipo IN ('CD', 'LP')) DESC, id ${compartidas.sentido} LIMIT 1`).get();
     const st = this.estado;
     let fallos = 0, ultimoFallo = null;
     await espera(15000); // que primero arranque tranquilo el programa
     await compartidas.arrancar(); // ver primero qué bajaron las otras PCs
     while (st.activo) {
       const conDiscogs = this.conDiscogs();
-      const a = siguiente(conDiscogs ? 3 : 2);
-      if (!a) { // no queda nada: esperar una hora, o a que se cargue la clave de Discogs
+      let a = siguiente(conDiscogs ? 3 : 2), flojo = false;
+      if (!a) { a = siguienteFlojo(conDiscogs ? 3 : 2); flojo = !!a; }
+      if (!a) { // no queda nada: mirar de nuevo en 5 minutos (por si algún disco pasó a tener stock), o al cargar la clave de Discogs
         st.actual = null;
-        await Promise.race([espera(3600 * 1000), new Promise((r) => { this.despertar = r; })]);
+        await Promise.race([espera(5 * 60 * 1000), new Promise((r) => { this.despertar = r; })]);
         continue;
       }
       st.actual = `${a.artista} - ${a.titulo}`;
       const anotar = (r) => { if (r?.tapa) st.encontradas++; if (r?.contratapa) st.contratapas++; };
       if (await compartidas.traer(a)) continue; // ya la bajó otra PC
       try {
-        const r = await tapas.procesar(db, a, { tocarActualizado: false, completar: true, sinDiscogs: !conDiscogs, soloDiscogs: conDiscogs && (a.tapa_ronda === 2 || !!a.tapa) });
+        const r = flojo ? await tapas.procesarFlojo(db, a, { sinDiscogs: !conDiscogs }) : await tapas.procesar(db, a, { tocarActualizado: false, completar: true, sinDiscogs: !conDiscogs, soloDiscogs: conDiscogs && (a.tapa_ronda === 2 || !!a.tapa) });
         if (r.claveMala) this.claveMala = true; // se sigue sin Discogs hasta que carguen una clave buena
-        this.marcar(a.id, r);
+        this.marcar(a.id, r, flojo);
         await compartidas.publicar(a.id);
         st.buscadas++; anotar(r);
         st.error = null; fallos = 0;
@@ -848,7 +862,7 @@ const buscadorTapas = {
         anotar(e.res);
         if (!e.sinInternet) {
           fallos = ultimoFallo === a.id ? fallos + 1 : 1; ultimoFallo = a.id;
-          if (fallos >= 3) { this.marcar(a.id, e.res); fallos = 0; }
+          if (fallos >= 3) { this.marcar(a.id, e.res, flojo); fallos = 0; }
         }
         await espera(e.sinInternet ? 60 * 1000 : 10 * 1000);
       }

@@ -138,7 +138,10 @@ async function musicbrainz(a, porNombre) {
     rels = rels.filter((r) => mismoDisco(a, (r['artist-credit'] || []).map((c) => `${c.name} ${c.artist?.name || ''}`).join(' '), r.title) && formatoSirve(a, fmts(r)))
       .sort((x, y) => formatoExacto(a, fmts(y)) - formatoExacto(a, fmts(x)));
   }
-  // Recorre los candidatos hasta encontrar uno con imágenes (prefiere el que tenga contratapa)
+  return fotosMusicbrainz(rels);
+}
+// Recorre los candidatos hasta encontrar uno con imágenes (prefiere el que tenga contratapa)
+async function fotosMusicbrainz(rels) {
   let mejor = null;
   const url = (i) => (i.thumbnails?.['500'] || i.thumbnails?.large || i.image).replace(/^http:/, 'https:');
   for (const r of rels.slice(0, 5)) {
@@ -172,6 +175,9 @@ async function discogs(a, porNombre, clave) {
     const [artista, ...titulo] = String(r.title).split(' - ');
     return mismoDisco(a, artista, titulo.join(' - '));
   });
+  return fotosDiscogs(a, rels, clave);
+}
+async function fotosDiscogs(a, rels, clave) {
   let mejor = null;
   for (const r of rels.slice(0, 3)) {
     const imgs = ((await json(`https://api.discogs.com/releases/${r.id}`, { clave }))?.images || []).filter((i) => i.uri);
@@ -283,7 +289,122 @@ async function procesar(db, a, { tocarActualizado = true, completar = false, sol
   return res;
 }
 
-// Columnas que usa la búsqueda. tapa_ronda: 2 = ya se buscó en todos lados menos Discogs; 3 = también en Discogs.
+// ---------- segunda búsqueda, menos estricta ----------
+// Para los discos con stock que la búsqueda normal no encontró. Prueba por sello y número y por artista + título
+// escritos de otra forma. Lo que encuentra queda con tapa_via = 'revisar': hay que mirar que sea el mismo disco.
+// Los packs y ofertas ("3 CD EN PACK", "3 PELICULAS EN OFERTA") no son un disco puntual: no se buscan, hay que sacarles foto.
+const esPack = (a) => /^PACK\b/i.test(String(a.sello_nro || '').trim()) || /\b(EN OFERTA|PELICULA OFERTA|TEMPORADA COMPLETA|EN PACK)\b/i.test(`${a.artista} ${a.titulo}`);
+const esPelicula = (a) => ['DV', 'BR', 'VI'].includes(a.tipo) && (a.genero === 'BANDAS DE SONIDO' || /D:\s?\d|\b[A-Z]\.[A-Z]+\//.test(a.titulo || ''));
+const RELLENO = new Set('varios various artists artist interpretes interprete import importado imp exitos temas cd cds dvd vol volumen volume'.split(' '));
+const volumen = (s) => (simple(s).match(/\bvol(?:umen|ume)?\.?\s*(\d+)/) || [])[1] || '';
+/** Comparación floja: alcanza con que coincida la mayor parte de las palabras de artista y título juntas */
+function parecidoFlojo(a, artista, titulo) {
+  const util = (w) => !RELLENO.has(w) && (w.length > 1 || /\d/.test(w));
+  const mio = [...new Set(claves(`${artistaAlDerecho(a.artista)} ${tituloLimpio(a)}`))].filter(util);
+  const suyo = claves(`${artista} ${titulo}`), suArtista = claves(artista), suTitulo = claves(titulo);
+  if (!mio.length || !suyo.length) return false;
+  const iguales = mio.filter((x) => suyo.some((y) => igual(x, y)));
+  if (iguales.length < Math.min(2, mio.length) || iguales.length / mio.length < 0.6) return false;
+  const delTitulo = claves(tituloLimpio(a)).filter(util), delArtista = claves(a.artista).filter(util);
+  const variosEllos = suArtista.some((w) => /^(various|varios|variou?s?|artistas)$/.test(w));
+  if (delTitulo.length) {
+    // las palabras del título tienen que estar en SU título ("UNICOS" no es "Grandes Éxitos" del mismo artista)
+    if (cobertura(delTitulo, suTitulo) < 0.6) return false;
+    // y el artista en su artista (o en el título, si es un compilado de varios)
+    if (delArtista.length && cobertura(delArtista, variosEllos ? suyo : suArtista) < 0.5) return false;
+  } else {
+    // compilado sin título propio ("20 GRANDES EXITOS DE DISNEY - VARIOS"): tienen que estar las palabras que no son de relleno
+    const propias = delArtista.filter((w) => !GENERICAS.has(w) && !/^\d+$/.test(w));
+    if (propias.length && cobertura(propias, suyo) < 0.8) return false;
+  }
+  if (String(a.artista).includes(',') && cobertura(claves(String(a.artista).split(',')[0]), suArtista.length ? suArtista : suyo) < 1) return false; // el apellido tiene que estar
+  // los números tienen que coincidir: "32 ARIAS" no es otra recopilación, "Día 5" no es este disco
+  const mios = claves(a.titulo), numsMios = delTitulo.filter((w) => /^\d+$/.test(w));
+  if (numsMios.some((w) => !suyo.includes(w))) return false;
+  if (suTitulo.some((w) => /^\d{1,3}$/.test(w) && !mios.includes(w) && !claves(a.artista).includes(w))) return false;
+  const v1 = volumen(a.titulo), v2 = volumen(titulo);
+  return !(v1 && v2 && v1 !== v2);
+}
+/** Películas: el catálogo tiene el nombre de la película en "artista" y los actores en "título" */
+function mismaPelicula(a, nombre) {
+  const mio = claves(a.artista).filter((w) => !RELLENO.has(w)), suyo = claves(nombre);
+  return mio.length > 0 && cobertura(mio, suyo) >= 0.85 && cobertura(suyo.filter((w) => !/^\d{4}$/.test(w)), mio) >= 0.6;
+}
+const separar = (t) => { const [artista, ...titulo] = String(t).split(' - '); return [artista, titulo.join(' - ')]; };
+
+async function flojoDiscogs(a, clave) {
+  // a) por sello y número (el número de catálogo de la edición)
+  const numero = String(a.sello_nro || '').trim().split(/\s+/).slice(1).join(' ');
+  if (numero && /\d/.test(numero) && numero.replace(/\D/g, '').length >= 3) {
+    const d = await json('https://api.discogs.com/database/search?' + new URLSearchParams({ type: 'release', per_page: '15', catno: numero }), { clave });
+    // con el mismo número de catálogo alcanza con que coincida el artista (el título suele estar mal escrito o cortado)
+    const rels = (d?.results || []).filter((x) => parecidoFlojo(a, ...separar(x.title)) || parecidos(String(a.artista).split(',')[0], separar(x.title)[0]));
+    const f = await fotosDiscogs(a, rels, clave);
+    if (f) return { ...f, lugar: 'Discogs (sello y número)' };
+  }
+  // b) artista y título como texto libre
+  const p = new URLSearchParams({ type: 'release', per_page: '15', q: `${artistaAlDerecho(a.artista)} ${tituloLimpio(a)}` });
+  if (FORMATO_DISCOGS[a.tipo]) p.set('format', FORMATO_DISCOGS[a.tipo]);
+  const d = await json('https://api.discogs.com/database/search?' + p, { clave });
+  return fotosDiscogs(a, (d?.results || []).filter((x) => parecidoFlojo(a, ...separar(x.title))), clave);
+}
+async function flojoMusicbrainz(a) {
+  const texto = `${artistaAlDerecho(a.artista)} ${tituloLimpio(a)}`.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim();
+  const d = await json(`https://musicbrainz.org/ws/2/release/?fmt=json&limit=15&query=${encodeURIComponent(texto)}`);
+  const fmts = (r) => (r.media || []).map((m) => m.format).filter(Boolean);
+  return fotosMusicbrainz((d?.releases || []).filter((r) => parecidoFlojo(a, (r['artist-credit'] || []).map((c) => c.name).join(' '), r.title) && formatoSirve(a, fmts(r))));
+}
+async function flojoApple(a) {
+  const peli = esPelicula(a);
+  const d = await json('https://itunes.apple.com/search?' + new URLSearchParams(peli
+    ? { term: a.artista, media: 'movie', entity: 'movie', country: 'ar', limit: '15' }
+    : { term: `${artistaAlDerecho(a.artista)} ${tituloLimpio(a)}`, entity: 'album', country: 'ar', limit: '25' }));
+  const r = (d?.results || []).find((x) => x.artworkUrl100 && (peli ? mismaPelicula(a, x.trackName) : parecidoFlojo(a, x.artistName, x.collectionName)));
+  return r ? { lugar: peli ? 'Apple TV (afiche de la película)' : 'Apple Music', origen: 'itunes:' + (r.collectionId || r.trackId), tapa: r.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.'), contra: null } : null;
+}
+async function flojoDeezer(a) {
+  const d = await json('https://api.deezer.com/search/album?' + new URLSearchParams({ q: `${artistaAlDerecho(a.artista)} ${tituloLimpio(a)}`, limit: '25' }));
+  const r = (d?.data || []).find((x) => x.md5_image && x.cover_big && parecidoFlojo(a, x.artist?.name, x.title));
+  return r ? { lugar: 'Deezer', origen: 'deezer:' + r.id, tapa: r.cover_big, contra: null } : null;
+}
+
+/** Segunda búsqueda de un disco sin tapa. Devuelve lo mismo que procesar(); res.pack = es un pack (no se busca). */
+async function procesarFlojo(db, a, { sinDiscogs = false } = {}) {
+  const clave = sinDiscogs ? '' : leerClave();
+  const res = { id: a.id, via: null, tapa: false, contratapa: false, conDiscogs: !!clave, pack: esPack(a) };
+  if (res.pack || a.tapa) return res;
+  const errores = [];
+  let hallado = null;
+  const fuentes = [];
+  if (clave) fuentes.push(() => flojoDiscogs(a, clave));
+  if (!esPelicula(a)) fuentes.push(() => flojoMusicbrainz(a));
+  if (esMusica(a)) fuentes.push(() => deApoyo('deezer', () => flojoDeezer(a)));
+  fuentes.push(() => deApoyo('apple', () => flojoApple(a)));
+  for (const f of fuentes) {
+    try { hallado = await f(); } catch (e) { if (e.claveMala) res.claveMala = true; else errores.push(e); }
+    if (hallado) break;
+  }
+  if (hallado) {
+    fs.mkdirSync(TAPAS, { recursive: true });
+    const archivo = `${a.id}_tapa.jpg`;
+    try {
+      await bajar(hallado.tapa, path.join(TAPAS, archivo));
+      db.prepare("UPDATE articulos SET tapa = ?, mb_release = ?, tapa_via = 'revisar' WHERE id = ? AND tapa IS NULL").run(archivo, hallado.origen, a.id);
+      Object.assign(res, { tapa: true, via: 'revisar', lugar: hallado.lugar });
+      if (hallado.contra) {
+        const c = `${a.id}_contratapa.jpg`;
+        await bajar(hallado.contra, path.join(TAPAS, c));
+        db.prepare('UPDATE articulos SET contratapa = ?, contratapa_origen = ? WHERE id = ? AND contratapa IS NULL').run(c, hallado.origen, a.id);
+        res.contratapa = true;
+      }
+    } catch (e) { errores.push(e); }
+  }
+  if (errores.length && !res.tapa) throw Object.assign(new Error(errores[0].message), { res, sinInternet: await sinInternet() });
+  return res;
+}
+
+// Columnas que usa la búsqueda. tapa_ronda: 2 = ya se buscó en todos lados menos Discogs; 3 = también en Discogs;
+// 4 = también se le hizo la segunda búsqueda, menos estricta.
 function columnas(db) {
   for (const c of ['tapa TEXT', 'contratapa TEXT', 'mb_release TEXT', 'tapa_buscada TEXT', 'tapa_via TEXT', 'contratapa_origen TEXT', 'tapa_ronda INTEGER']) {
     try { db.exec(`ALTER TABLE articulos ADD COLUMN ${c}`); } catch {}
@@ -311,6 +432,6 @@ async function main() {
   }
 }
 
-module.exports = { procesar, columnas, leerClave, guardarClave, mismoDisco, contratapaDiscogs };
+module.exports = { procesar, procesarFlojo, esPack, parecidoFlojo, mismaPelicula, columnas, leerClave, guardarClave, mismoDisco, contratapaDiscogs };
 
 if (require.main === module) main();
