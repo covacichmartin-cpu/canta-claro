@@ -20,8 +20,8 @@ Necesita Node.js 22.13 o más nuevo (el instalador trae el suyo). No usa paquete
 - Si no hay base, se arma leyendo los `.dbf` del sistema viejo desde la carpeta `BACKUP-2019` (solo se leen).
 
 ## Teclado
-Todo se maneja con teclado; la barra de abajo muestra las teclas. **F1** abre la ayuda.
-Las teclas se cambian en `public/teclado.js` (tabla TECLAS).
+Todo se maneja con teclado; la barra de abajo muestra las teclas. **F1** (o el botón Ayuda de arriba) explica cómo se hace cada cosa.
+Las teclas se cambian en `public/teclado.js` (tabla TECLAS) y los textos de la ayuda en `public/ayuda.js` (lista TEMAS).
 
 ## Fotos de tapa
 - Con el programa abierto se buscan solas, de a una, empezando por los discos con stock. Los casetes no se buscan.

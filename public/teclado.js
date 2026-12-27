@@ -40,7 +40,7 @@ function modo(campo) {
   $('#q').focus();
   buscar();
 }
-$('#modo').onclick = () => ayuda();
+$('#modo').onclick = () => ayuda('buscar');
 
 // ---------- barra de teclas ----------
 function pintarTeclas(lista) {
@@ -49,6 +49,7 @@ function pintarTeclas(lista) {
   $('#teclas').onclick = (e) => { const b = e.target.closest('button'); if (b) lista[b.dataset.i].hacer(); };
 }
 const TECLAS_FICHA = [
+  { tecla: 'F1', texto: 'Ayuda', hacer: () => ayuda() },
   { tecla: 'Esc', texto: 'Volver a la lista', hacer: () => cerrarFicha() },
   { tecla: 'Tab', texto: 'Pasar de casillero', hacer: () => {} },
   { tecla: 'Enter', texto: 'Guardar el casillero', hacer: () => {} },
@@ -60,6 +61,7 @@ const TECLAS_FICHA = [
   { tecla: 'F8', texto: 'Tapa no es', hacer: () => $('#bt-no') && $('#bt-no').click() },
 ];
 const TECLAS_MOV = [
+  { tecla: 'F1', texto: 'Ayuda', hacer: () => ayuda() },
   { tecla: 'Esc', texto: 'Volver al catálogo', hacer: () => escapeMov() },
   { tecla: 'Tab', texto: 'Pasar de filtro', hacer: () => {} },
   { tecla: 'RePág', texto: 'Subir una pantalla', hacer: () => moverMovs('-pantalla') },
@@ -74,6 +76,7 @@ function escapeMov() {
   else irA('catalogo');
 }
 const TECLAS_FORM = [
+  { tecla: 'F1', texto: 'Ayuda', hacer: () => ayuda() },
   { tecla: 'Enter', texto: 'Siguiente casillero', hacer: () => {} },
   { tecla: '↑', texto: 'Casillero anterior', hacer: () => {} },
   { tecla: 'F10', texto: 'Guardar', hacer: () => formGuardar && formGuardar() },
@@ -169,7 +172,10 @@ document.addEventListener('keydown', (e) => {
   const t = TECLAS.find((x) => x.tecla === k && /^F\d+$|^Insert$/.test(k));
   if (t) { e.preventDefault(); t.hacer(); return; }
   if (/^F\d+$/.test(k)) { e.preventDefault(); return; }
-  if (enCampo) return; // en un filtro (select) dejamos que las flechas funcionen normal
+  if (enCampo) { // en un filtro (select) las flechas funcionan normal; Enter o Esc vuelven a la lista
+    if (k === 'Enter' || k === 'Escape') { e.preventDefault(); $('#q').focus(); }
+    return;
+  }
 
   switch (k) {
     case 'ArrowDown': e.preventDefault(); moverCursor(1); break;
@@ -235,39 +241,7 @@ function verFoto(cual) {
   setTimeout(() => $('#modal-caja [data-cerrar]')?.focus(), 40);
 }
 
-// ---------- F1: ayuda ----------
-function ayuda() {
-  abrirModal(`
-    <h2>Teclas del sistema</h2>
-    <table class="ayuda">
-      <tr><th colspan="2">En la lista</th></tr>
-      ${TECLAS.map((t) => `<tr><td><kbd>${esc(t.etiqueta || t.tecla)}</kbd></td><td>${esc(t.texto)}${MODOS[{ F2: 'sello', F3: 'artista', F4: 'titulo', F5: 'upc', F6: 'codprecio' }[t.tecla]] ? ' (busca lo que empieza con lo que escribas)' : ''}</td></tr>`).join('')}
-      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Moverse por la lista</td></tr>
-      <tr><td><kbd>RePág</kbd> <kbd>AvPág</kbd></td><td>Subir / bajar una pantalla (la lista es una sola, sin páginas)</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>Inicio</kbd> / <kbd>Fin</kbd></td><td>Principio / final de la lista</td></tr>
-      <tr><th colspan="2">En la ficha de un artículo</th></tr>
-      <tr><td><kbd>Tab</kbd></td><td>Pasar al casillero siguiente (el cursor arranca en Stock)</td></tr>
-      <tr><td><kbd>Enter</kbd></td><td>Guardar el casillero donde estás</td></tr>
-      <tr><td><kbd>F7</kbd></td><td>Ver todos los movimientos del artículo</td></tr>
-      <tr><td><kbd>F9</kbd></td><td>Buscar tapa y contratapa</td></tr>
-      <tr><td><kbd>F2</kbd> / <kbd>F3</kbd></td><td>Ver grande la tapa / la contratapa</td></tr>
-      <tr><td><kbd>F4</kbd> / <kbd>F8</kbd></td><td>Tapa para revisar: es esta / no es (la saca y pasa al disco siguiente)</td></tr>
-      <tr><th colspan="2">En Movimientos (F11)</th></tr>
-      <tr><td><kbd>Tab</kbd> / <kbd>Enter</kbd></td><td>Pasar de un filtro a otro (fechas, tipo, origen, orden, buscar)</td></tr>
-      <tr><td><kbd>RePág</kbd> <kbd>AvPág</kbd></td><td>Subir / bajar una pantalla (la lista es una sola, sin páginas) · <kbd>↑</kbd> <kbd>↓</kbd> de a una fila</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>Inicio</kbd> / <kbd>Fin</kbd></td><td>Principio / final de todos los movimientos</td></tr>
-      <tr><td><kbd>F7</kbd></td><td>PDF con los filtros elegidos</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Quitar el filtro de artículo / volver al catálogo</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Volver a la lista</td></tr>
-      <tr><th colspan="2">En el alta y en los listados</th></tr>
-      <tr><td><kbd>Enter</kbd></td><td>Siguiente casillero</td></tr>
-      <tr><td><kbd>↑</kbd></td><td>Casillero anterior</td></tr>
-      <tr><td><kbd>F10</kbd> o <kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Guardar / generar</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Cancelar</td></tr>
-    </table>
-    <p class="note">Con el mouse también se puede hacer todo: la barra de abajo tiene un botón por cada tecla.</p>
-    <div class="acciones"><button class="btn primary" data-cerrar>Cerrar (Esc)</button></div>`, cerrarModal);
-}
+// F1: la ayuda está en ayuda.js
 
 // ---------- Ins: alta de artículo ----------
 let ultimaAlta = { tipo: 'CD', genero: '', cod_precio: '' };

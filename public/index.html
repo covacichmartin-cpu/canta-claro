@@ -17,6 +17,7 @@
     <button data-vista="movimientos" title="Historial de movimientos de stock (F11)">Movimientos</button>
     <a href="/tienda" target="_blank">Ver tienda ↗</a>
     <button type="button" class="copia" id="btn-copia" title="Guarda una copia de todos los datos y fotos (F9)">💾 Copia de seguridad <kbd>F9</kbd></button>
+    <button type="button" class="b-ayuda" id="btn-ayuda" title="Explica cómo se hace cada cosa (F1)">Ayuda <kbd>F1</kbd></button>
   </nav>
   <span class="version" id="version"></span>
 </header>
@@ -89,7 +90,7 @@
     <div class="filters"><input type="search" id="qp" placeholder="Buscar código de precio (ej. CD SNY, DV, ACQ)…"></div>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Código de precio</th><th class="num">Artículos</th><th class="num">Costo</th><th class="num">Público</th><th class="num">ML / Web</th><th class="num">Discogs</th></tr></thead>
+        <thead><tr><th>Código de precio</th><th class="num">Artículos</th><th class="num">Costo</th><th class="num">Público</th><th class="num">Mayorista</th></tr></thead>
         <tbody id="filasp"></tbody>
       </table>
     </div>
@@ -151,5 +152,6 @@
 <script src="/comun.js"></script>
 <script src="/admin.js"></script>
 <script src="/teclado.js"></script>
+<script src="/ayuda.js"></script>
 </body>
 </html>

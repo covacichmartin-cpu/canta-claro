@@ -281,7 +281,9 @@ async function abrirFicha(id, foco) {
   $('#drawer').classList.add('open');
   $('#cerrar').onclick = cerrarFicha;
   if ($('#vermovs')) $('#vermovs').onclick = () => verMovimientosDe(a);
-  if (foco) setTimeout(() => { $('#st').focus(); $('#st').select(); }, 50);
+  // para revisar: la foto a la vista (si no, la ficha queda a la altura del stock)
+  const verLaFoto = () => { if (a.tapa_via === 'revisar') $('#drawer').scrollTop = 0; };
+  if (foco) setTimeout(() => { $('#st').focus(); $('#st').select(); verLaFoto(); }, 50); else verLaFoto();
   for (const [inp, btn] of [['#p26', '#gp26'], ['#p26n', '#gp26n'], ['#pp', '#gpp'], ['#lp1', '#glp1'], ['#lp2', '#glp2'], ['#pml', '#gpml'], ['#dneto', '#gdneto'], ['#dman', '#gdman']])
     $(inp).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(btn).click(); } });
 
