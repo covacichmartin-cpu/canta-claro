@@ -765,18 +765,36 @@ async function api(req, res, m, p, q) {
 
   // Apagado (lo llama INICIAR.vbs al cerrar la ventana, y DETENER.vbs)
   // Contesta enseguida, deja de atender (libera el puerto) y recién ahí guarda la copia al cerrar y termina
-  if (m === 'POST' && p === '/api/apagar') {
-    if (apagando) return send(res, 200, { ok: true });
-    apagando = true;
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
-    res.end(JSON.stringify({ ok: true }));
-    servidor.close();
-    setTimeout(() => {
-      try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
-      try { db.close(); } catch {}
-      process.exit(0);
-    }, 200);
+  // Ventanas abiertas: cada página mantiene abierta esta conexión. Mientras haya una, el sistema no se apaga.
+  if (m === 'GET' && p === '/api/vivo') {
+    if (apagando) return send(res, 503, { error: 'Se está cerrando' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(': hola\n\n');
+    ventanas.add(res);
+    esperandoHasta = 0;
+    revisarApagado();
+    const ping = setInterval(() => { try { res.write(': sigo\n\n'); } catch {} }, 20000);
+    req.on('close', () => { clearInterval(ping); ventanas.delete(res); revisarApagado(); });
     return;
+  }
+  // El acceso directo avisa que va a abrir una ventana: no apagar mientras se abre, y apagar cuando se cierre la última
+  if (m === 'POST' && p === '/api/abriendo') {
+    if (apagando) return send(res, 503, { error: 'Se está cerrando' });
+    autoApagar = true;
+    esperandoHasta = Date.now() + 60000;
+    revisarApagado();
+    return send(res, 200, { ok: true });
+  }
+  if (m === 'GET' && p === '/api/abierto') {
+    const si = !apagando && (ventanas.size > 0 || Date.now() < esperandoHasta);
+    return send(res, si ? 200 : 409, { abierto: si, ventanas: ventanas.size });
+  }
+  if (m === 'POST' && p === '/api/apagar') {
+    // ?ya=1 (DETENER.vbs, instalador): apagar aunque haya ventanas abiertas
+    if (q.get('ya')) { send(res, 200, { ok: true }); apagarYa(); return; }
+    pedidoApagar = true;
+    revisarApagado();
+    return send(res, 200, { ok: true });
   }
 
   return send(res, 404, { error: 'No existe ' + p });
@@ -848,6 +866,30 @@ function archivo(res, base, rel) {
 }
 
 let apagando = false;
+// Apagado: cuando no queda ninguna ventana abierta (unos segundos de gracia, por si se vuelve a abrir enseguida).
+// Contesta al instante y la copia de seguridad se hace después, ya sin atender pedidos.
+const ventanas = new Set();
+let pedidoApagar = false, autoApagar = false, esperandoHasta = 0, timerApagar = null;
+function revisarApagado() {
+  clearTimeout(timerApagar); timerApagar = null;
+  if (apagando || ventanas.size > 0 || !(pedidoApagar || autoApagar)) return;
+  timerApagar = setTimeout(() => {
+    if (ventanas.size > 0) return;
+    if (Date.now() < esperandoHasta) return revisarApagado();
+    apagarYa();
+  }, Math.max(3000, esperandoHasta - Date.now()));
+}
+function apagarYa() {
+  if (apagando) return;
+  apagando = true;
+  servidor.close();
+  for (const v of ventanas) { try { v.end(); } catch {} }
+  setTimeout(() => {
+    try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
+    try { db.close(); } catch {}
+    process.exit(0);
+  }, 200);
+}
 const servidor = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = decodeURIComponent(u.pathname), m = req.method;

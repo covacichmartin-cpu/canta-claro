@@ -5,7 +5,7 @@
 ' Arranca el servidor oculto si hace falta y lo apaga cuando se cierra la ventana.
 Option Explicit
 Dim sh, fso, env, dir, raiz, cfg, node, url, api, datos, nombre, puerto, edge, perfil, i, t0, yaAndaba
-Dim actualizo, ok
+Dim actualizo, ok, marca
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set env = sh.Environment("Process")
@@ -42,6 +42,7 @@ If fso.FileExists(cfg) Then
 End If
 
 url = "http://localhost:" & puerto & "/"
+marca = datos & "\arrancando.marca"
 ' Las consultas internas van directo a 127.0.0.1: "localhost" prueba antes ::1 y en Windows eso demora unos 2 segundos
 api = "http://127.0.0.1:" & puerto & "/"
 perfil = datos & "\ventana"
@@ -68,6 +69,47 @@ Function Anda()
   Anda = (Err.Number = 0 And h.status = 200)
   On Error GoTo 0
 End Function
+
+' Avisa al sistema que se va a abrir una ventana (asi no se apaga mientras abre). Falso si no esta o se esta cerrando.
+Function Abriendo()
+  On Error Resume Next
+  Abriendo = False
+  If Servidores() = 0 Then Exit Function
+  Dim h
+  Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+  h.setTimeouts 1000, 1000, 3000, 3000
+  h.open "POST", api & "api/abriendo", False
+  h.send
+  Abriendo = (Err.Number = 0 And h.status = 200)
+  If Err.Number = 0 And h.status = 404 Then Abriendo = Anda()  ' servidor de una version anterior
+  On Error GoTo 0
+End Function
+
+' Hay una ventana abierta (o abriendose) del sistema
+Function Abierto()
+  On Error Resume Next
+  Abierto = False
+  If Servidores() = 0 Then Exit Function
+  Dim h
+  Set h = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+  h.setTimeouts 1000, 1000, 3000, 3000
+  h.open "GET", api & "api/abierto", False
+  h.send
+  Abierto = (Err.Number = 0 And h.status = 200)
+  On Error GoTo 0
+End Function
+
+Function Arrancando()
+  On Error Resume Next
+  Arrancando = False
+  If fso.FileExists(marca) Then Arrancando = (DateDiff("s", fso.GetFile(marca).DateLastModified, Now) < 120)
+  On Error GoTo 0
+End Function
+Sub Marcar(si)
+  On Error Resume Next
+  If si Then fso.CreateTextFile(marca, True).WriteLine Now Else fso.DeleteFile marca, True
+  On Error GoTo 0
+End Sub
 
 Sub Apagar()
   On Error Resume Next
@@ -124,10 +166,19 @@ Function Arrancar()
   Loop
 End Function
 
-' Un solo lanzador a la vez: si ya hay otro abriendo el sistema (doble clic repetido), este no hace nada
-If Contar("wscript.exe", WScript.ScriptFullName) > 1 And Not Anda() Then WScript.Quit 0
+' Doble clic repetido: si otro lanzador ya esta arrancando el sistema (marca en la carpeta de datos), se espera
+' a que termine; si el otro abrio la ventana, este no hace nada. Un lanzador que solo espera que termine de
+' cerrarse Edge no deja marca, asi que no frena a nadie.
+If Arrancando() Then
+  t0 = Now
+  Do While Arrancando() And DateDiff("s", t0, Now) < 120
+    WScript.Sleep 500
+  Loop
+  If Abierto() Then WScript.Quit 0
+End If
+Marcar True
 
-yaAndaba = Anda()
+yaAndaba = Abriendo()
 If Not yaAndaba Then
   sh.CurrentDirectory = dir
   ' Buscar version nueva del programa: si no hay fuente configurada o no hay internet, sigue igual sin avisar
@@ -139,9 +190,12 @@ If Not yaAndaba Then
   End If
   If Not ok Then
     MsgBox "El sistema no pudo arrancar." & vbCrLf & "Revisa el archivo:" & vbCrLf & datos & "\servidor.log", vbExclamation, nombre
+    Marcar False
     WScript.Quit 1
   End If
+  Abriendo
 End If
+Marcar False
 
 edge = sh.ExpandEnvironmentStrings("%ProgramFiles(x86)%") & "\Microsoft\Edge\Application\msedge.exe"
 If Not fso.FileExists(edge) Then edge = sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\Microsoft\Edge\Application\msedge.exe"
@@ -157,5 +211,5 @@ sh.Run Q(edge) & " --app=" & url & " --user-data-dir=" & Q(perfil) & " --no-firs
 ' Si volvio enseguida es porque la ventana ya estaba abierta (doble clic repetido): no apagar
 If Abs(Timer - t0) < 4 Then WScript.Quit 0
 
-' Se cerro la ventana: apagar el servidor (contesta enseguida y guarda la copia de seguridad despues, sin atender mas)
+' Se cerro la ventana: pedir que se apague (lo hace cuando no queda ninguna ventana abierta y guarda la copia de seguridad despues)
 Apagar

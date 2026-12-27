@@ -1,4 +1,7 @@
 // Utilidades compartidas entre administración y tienda
+
+// Avisa al sistema que esta ventana sigue abierta (al cerrarse la última, el sistema se apaga solo y guarda la copia)
+try { new EventSource('/api/vivo'); } catch {}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = (n) => (n == null ? '—' : '$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
