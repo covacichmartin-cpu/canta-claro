@@ -196,6 +196,11 @@ const TEMAS = [
     'Tocá el botón con tu nombre, arriba a la derecha. Ahí se sale para entrar con otro usuario. Las contraseñas las cambia admin, en ese mismo lugar.',
     { ojo: 'La contraseña se pide cada vez que se abre el programa. Si te la olvidaste, pedísela a quien usa admin.' },
   ] },
+  { id: 'licencia', titulo: 'Vencimiento de la licencia', bloques: [
+    'El programa instalado tiene fecha de vencimiento. Quince días antes aparece un aviso arriba, con la fecha.',
+    'Si vence, **no se pierde nada**: se puede buscar, ver las fichas, imprimir listados y hacer copias de seguridad. Lo que no se puede es cargar ni modificar.',
+    { pasos: ['Para renovarla, avisale a quien te instaló el programa.', 'Cuando te diga que ya está, cerrá el programa y volvé a abrirlo con internet.'] },
+  ] },
   { id: 'copia', titulo: 'Cómo hago una copia de seguridad', bloques: [
     { pasos: [
       'En el Catálogo apretá [F9], o tocá el botón azul de arriba.',

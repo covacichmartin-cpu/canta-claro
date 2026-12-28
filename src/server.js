@@ -6,6 +6,7 @@ const { abrir, ESQUEMA, VISTA, DB_PATH, DATA_DIR, normalizar } = require('./db')
 const discogs = require('./discogs');
 const usuarios = require('./usuarios');
 const drive = require('./copias_drive');
+const licencia = require('./licencia');
 const SOLO_VER = process.env.CANTACLARO_SOLO_VER || ''; // nombre de la base ajena, cuando se abre solo para mirar (ver_base.js)
 
 if (!fs.existsSync(DB_PATH)) {
@@ -259,8 +260,8 @@ async function api(req, res, m, p, q) {
   }
   if (m === 'POST' && p === '/api/salir') { usuarios.cerrarSesion(galleta(req)); return send(res, 200, { ok: true }); }
   if (!con && !SIN_INGRESO.has(p)) return send(res, 401, { error: 'Hay que ingresar con usuario y contraseña' });
-  if (con && !SIN_INGRESO.has(p)) { const no = usuarios.motivo(con.rol, m, p); if (no) return send(res, 403, { error: no }); }
-  if (m === 'GET' && p === '/api/sesion') return send(res, 200, { ...con, instalada: usuarios.instalada(), solo_ver: SOLO_VER || null, copia_del: process.env.CANTACLARO_SOLO_VER_FECHA || null });
+  if (con && !SIN_INGRESO.has(p)) { const no = usuarios.motivo(con.rol, m, p) || licencia.motivo(m, p); if (no) return send(res, 403, { error: no }); }
+  if (m === 'GET' && p === '/api/sesion') return send(res, 200, { ...con, instalada: usuarios.instalada(), licencia: licencia.licencia(), solo_ver: SOLO_VER || null, copia_del: process.env.CANTACLARO_SOLO_VER_FECHA || null });
 
   // Usuarios (solo admin)
   if (p === '/api/usuarios' && usuarios.hay()) {
@@ -919,6 +920,7 @@ const buscadorTapas = {
     await espera(15000); // que primero arranque tranquilo el programa
     await compartidas.arrancar(); // ver primero qué bajaron las otras PCs
     while (st.activo) {
+      if (licencia.licencia()?.vencida) { st.activo = false; break; } // vencida: no se cambia nada
       const conDiscogs = this.conDiscogs();
       let a = siguiente(conDiscogs ? 3 : 2), flojo = false;
       if (!a) { a = siguienteFlojo(conDiscogs ? 3 : 2); flojo = !!a; }
@@ -1047,6 +1049,7 @@ servidor.listen(PORT, '127.0.0.1', () => {
   if (!SOLO_VER) try { require('child_process').spawn(process.execPath, ['--no-warnings', path.join(__dirname, 'copia.js'), '--diaria'], { stdio: 'inherit', windowsHide: true }); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
   // Por si la última copia no llegó a salir (sin internet, o se apagó la compu enseguida)
   if (!SOLO_VER) setTimeout(() => drive.enviarAparte(), 60 * 1000);
+  if (licencia.licencia()?.vencida) buscadorTapas.estado.activo = false;
   if (buscadorTapas.estado.activo) buscadorTapas.correr().catch((e) => console.error('Búsqueda de tapas detenida:', e.message));
 });
 

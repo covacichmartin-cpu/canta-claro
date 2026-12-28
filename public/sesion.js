@@ -15,6 +15,15 @@ function soloMirar() {
     b.hidden = false; b.textContent = '👤 ' + SESION.usuario; b.title = 'Salir o cambiar contraseñas';
     b.onclick = modalUsuario;
   }
+  const l = SESION.licencia;
+  if (l?.avisar) {
+    const f = l.vence.split('-').reverse().join('/');
+    $('#licencia').hidden = false;
+    $('#licencia').classList.toggle('vencida', l.vencida);
+    $('#licencia').innerHTML = l.vencida
+      ? `<b>La licencia venció el ${f}.</b> Se puede consultar todo, pero no hacer cambios. Tus datos están guardados. Para renovarla, avisale a quien te instaló el programa.`
+      : `<b>La licencia vence ${l.dias === 0 ? 'hoy' : l.dias === 1 ? 'mañana' : `en ${l.dias} días`} (${f}).</b> Para renovarla, avisale a quien te instaló el programa.`;
+  }
   if (SESION.solo_ver) {
     document.title = 'Base de ' + SESION.solo_ver;
     $('#solo-ver').hidden = false;

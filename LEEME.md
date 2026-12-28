@@ -42,6 +42,9 @@ La carpeta se reconoce por la marca `Canta Claro - Copias\_canta_claro.json`, no
 - En la versión instalada el ingreso es obligatorio y la primera vez se crean las contraseñas. Sin `config.ini` ni `usuarios.json`, no se pide.
 - Quedan en `usuarios.json`, en los datos de cada PC (solo la huella). No van en las copias ni en el repositorio. Protege el uso del programa, no los archivos de la PC.
 
+## Vencimiento
+La versión instalada vence en la fecha `VENCE` de `src/licencia.js`. Después queda solo para consultar (siguen las copias y la actualización). Se renueva cambiando la fecha y publicando.
+
 ## Actualizaciones automáticas
 - Al abrir, el programa compara su `version.json` con el de este repositorio (`cantaClaro.fuenteActualizaciones` en `package.json`).
 - Si hay versión nueva: copia los datos, baja los archivos, verifica la huella (sha256) de cada uno, guarda la versión

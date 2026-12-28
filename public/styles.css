@@ -199,3 +199,5 @@ header.top nav button.traer:hover { background: #3a934d; }
 .solo-ver { background: #2f7a3f; color: #fff; text-align: center; padding: 8px 12px; font-size: 16px; letter-spacing: .3px; }
 #copia-drive h3 { font-size: 15px; margin: 14px 0 4px; }
 .modal p { overflow-wrap: anywhere; }
+.licencia { background: #f3e9c6; color: #1d1b18; text-align: center; padding: 8px 14px; font-size: 16px; }
+.licencia.vencida { background: #b4372a; color: #fff; }
