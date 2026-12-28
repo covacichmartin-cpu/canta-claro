@@ -16,11 +16,14 @@
     <button data-vista="pedidos">Ventas</button>
     <button data-vista="movimientos" title="Historial de movimientos de stock (F11)">Movimientos</button>
     <a href="/tienda" target="_blank">Ver tienda ↗</a>
+    <button type="button" class="traer" id="btn-traer" hidden></button>
     <button type="button" class="copia" id="btn-copia" title="Guarda una copia de todos los datos y fotos (F9)">💾 Copia de seguridad <kbd>F9</kbd></button>
     <button type="button" class="b-ayuda" id="btn-ayuda" title="Explica cómo se hace cada cosa (F1)">Ayuda <kbd>F1</kbd></button>
   </nav>
+  <button type="button" class="b-usuario" id="btn-usuario" hidden></button>
   <span class="version" id="version"></span>
 </header>
+<div class="solo-ver" id="solo-ver" hidden></div>
 
 <main>
   <div class="stats" id="stats"></div>
@@ -150,6 +153,7 @@
 <footer class="teclas" id="teclas"></footer>
 <div class="toast" id="toast"></div>
 <script src="/comun.js"></script>
+<script src="/sesion.js"></script>
 <script src="/admin.js"></script>
 <script src="/teclado.js"></script>
 <script src="/ayuda.js"></script>

@@ -14,6 +14,7 @@ async function api(url, opts = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
+  if (r.status === 401 && !['/api/ingresar', '/api/primera-vez'].includes(url)) { location.reload(); return new Promise(() => {}); } // se cerró la sesión
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || 'Error ' + r.status);
   return data;

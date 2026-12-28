@@ -33,6 +33,15 @@ Las teclas se cambian en `public/teclado.js` (tabla TECLAS) y los textos de la a
 ## Copias de seguridad
 Se hacen al cerrar, antes de cada actualización, una vez por día y con F9. No se borra ninguna sola.
 
+Además se pueden mandar al Drive de Canta Claro (`src/copias_drive.js`): se activa con F9, como admin, solo en la compu del negocio.
+La carpeta se reconoce por la marca `Canta Claro - Copias\_canta_claro.json`, no por la letra. Si no hay Drive o internet, sale después.
+**Traer base de…** (`src/ver_base.js`) abre la última copia en otro puerto y otra carpeta, solo para mirar.
+
+## Usuarios
+- `src/usuarios.js`. `admin` puede todo; los demás crean y modifican artículos, stock, precios y tapas. Los permisos los controla el servidor.
+- En la versión instalada el ingreso es obligatorio y la primera vez se crean las contraseñas. Sin `config.ini` ni `usuarios.json`, no se pide.
+- Quedan en `usuarios.json`, en los datos de cada PC (solo la huella). No van en las copias ni en el repositorio. Protege el uso del programa, no los archivos de la PC.
+
 ## Actualizaciones automáticas
 - Al abrir, el programa compara su `version.json` con el de este repositorio (`cantaClaro.fuenteActualizaciones` en `package.json`).
 - Si hay versión nueva: copia los datos, baja los archivos, verifica la huella (sha256) de cada uno, guarda la versión

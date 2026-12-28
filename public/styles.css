@@ -182,3 +182,20 @@ header.top nav button.b-ayuda:hover { background: #fff6d6; color: #1d1b18; }
 #ayuda-texto .ojo { background: #fbefd8; color: #5c3f00; border-radius: 6px; padding: 10px 14px; }
 #ayuda-texto table.ayuda td, #ayuda-texto table.ayuda th { font-size: 16px; cursor: default; }
 @media (max-width: 760px) { .ayuda-caja { grid-template-columns: 1fr; grid-template-rows: auto 30% minmax(0, 1fr); } .ayuda-cab span { display: none; } .ayuda-cab .btn { margin-left: auto; } }
+
+/* Ingreso con usuario y contraseña */
+body.ingreso { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--ink); }
+#ingreso { background: #fff; padding: 28px 32px; border-radius: 12px; width: min(460px, 94vw); display: grid; gap: 8px; font-size: 16px; }
+#ingreso h1 { margin: 0; font-size: 24px; } #ingreso h2 { margin: 0; font-size: 17px; }
+#ingreso input, #ingreso select { font: inherit; font-size: 18px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; box-sizing: border-box; }
+#ingreso input:focus, #ingreso select:focus { outline: 3px solid #b4372a; }
+#ingreso fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 6px; padding: 10px 12px; }
+#ingreso .btn { font-size: 17px; padding: 11px; }
+#ingreso .error { color: #b4372a; font-weight: 600; margin: 0; min-height: 1.3em; }
+header.top .b-usuario { background: none; color: #fff; border: 1px solid #6b655c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+header.top nav button.traer { background: #2f7a3f; color: #fff; font-weight: 600; white-space: nowrap; }
+header.top nav button.traer:hover { background: #3a934d; }
+.rol-carga .solo-admin, .rol-mirar .solo-admin, .rol-mirar #btn-copia, .rol-mirar .revisar-tapa, .rol-mirar #btapas { display: none !important; }
+.solo-ver { background: #2f7a3f; color: #fff; text-align: center; padding: 8px 12px; font-size: 16px; letter-spacing: .3px; }
+#copia-drive h3 { font-size: 15px; margin: 14px 0 4px; }
+.modal p { overflow-wrap: anywhere; }

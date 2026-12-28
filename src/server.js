@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { abrir, ESQUEMA, VISTA, DB_PATH, DATA_DIR, normalizar } = require('./db');
 const discogs = require('./discogs');
+const usuarios = require('./usuarios');
+const drive = require('./copias_drive');
+const SOLO_VER = process.env.CANTACLARO_SOLO_VER || ''; // nombre de la base ajena, cuando se abre solo para mirar (ver_base.js)
 
 if (!fs.existsSync(DB_PATH)) {
   console.log('No hay base todavía: importando desde el sistema viejo de Canta Claro...');
@@ -237,10 +240,65 @@ const TOTALES_MOV = `COUNT(*) n,
 // ---------- API ----------
 async function api(req, res, m, p, q) {
   let r;
+  const con = req.sesion; // { usuario, rol } o null si no ingresó
+
+  // ---------- ingreso ----------
+  if (m === 'GET' && p === '/api/ingreso') {
+    const primera = !usuarios.hay();
+    return send(res, 200, { primera, sugerido: primera ? usuarios.sugerido() : '', usuarios: primera ? [] : usuarios.leer().map((u) => u.nombre) });
+  }
+  if (m === 'POST' && ['/api/ingresar', '/api/primera-vez'].includes(p)) {
+    if (SOLO_VER || !pideIngreso()) return send(res, 409, { error: 'Acá no hace falta ingresar' });
+    const b = await body(req);
+    try {
+      if (p === '/api/primera-vez') { usuarios.primeraVez(b); b.usuario = 'admin'; }
+      else if (!usuarios.hay()) return send(res, 409, { error: 'Primero hay que crear las contraseñas' });
+      ponerSesion(res, await usuarios.ingresar(b.usuario, b.clave));
+      return send(res, 200, { ok: true });
+    } catch (e) { return send(res, e.codigo || 500, { error: e.message }); }
+  }
+  if (m === 'POST' && p === '/api/salir') { usuarios.cerrarSesion(galleta(req)); return send(res, 200, { ok: true }); }
+  if (!con && !SIN_INGRESO.has(p)) return send(res, 401, { error: 'Hay que ingresar con usuario y contraseña' });
+  if (con && !SIN_INGRESO.has(p)) { const no = usuarios.motivo(con.rol, m, p); if (no) return send(res, 403, { error: no }); }
+  if (m === 'GET' && p === '/api/sesion') return send(res, 200, { ...con, instalada: usuarios.instalada(), solo_ver: SOLO_VER || null, copia_del: process.env.CANTACLARO_SOLO_VER_FECHA || null });
+
+  // Usuarios (solo admin)
+  if (p === '/api/usuarios' && usuarios.hay()) {
+    if (m === 'GET') return send(res, 200, usuarios.leer().map((u) => ({ nombre: u.nombre, rol: u.rol })));
+    if (m === 'PUT' || m === 'DELETE') {
+      const b = await body(req);
+      try { if (m === 'PUT') usuarios.guardar(b.nombre, b.clave); else usuarios.borrar(b.nombre); }
+      catch (e) { return send(res, e.codigo || 500, { error: e.message }); }
+      // al cambiar la propia contraseña no hace falta volver a ingresar
+      if (m === 'PUT' && String(b.nombre).trim().toLowerCase() === con.usuario) ponerSesion(res, usuarios.abrirSesion(con.usuario, con.rol));
+      return send(res, 200, { ok: true });
+    }
+  }
+
+  // Copias en el Drive de Canta Claro (solo admin)
+  if (p.startsWith('/api/drive')) {
+    if (SOLO_VER) return send(res, 200, { carpeta: null, bases: [], emisor: null });
+    try {
+      if (m === 'GET' && p === '/api/drive') {
+        const e = await drive.pedir('estado'), yo = drive.emisor();
+        return send(res, 200, { carpeta: e.carpeta, emisor: yo && { nombre: yo.nombre, fecha: yo.fecha || null, enviada: yo.enviada || null, error: yo.error || null },
+          bases: e.bases.map(({ nombre, compu, ultima }) => ({ nombre, compu, ultima })) });
+      }
+      const b = await body(req);
+      if (m === 'POST' && p === '/api/drive/activar') {
+        const x = await drive.pedir('activar', { nombre: String(b.nombre || ''), reemplazar: !!b.reemplazar });
+        if (x.ok) drive.enviarAparte();
+        return send(res, 200, x);
+      }
+      if (m === 'POST' && p === '/api/drive/desactivar') { drive.desactivar(); return send(res, 200, { ok: true }); }
+      if (m === 'POST' && p === '/api/drive/traer') return send(res, 200, await require('./ver_base').abrirBase(String(b.nombre || ''), DATA_DIR));
+    } catch (e) { return send(res, 502, { error: e.message }); }
+  }
 
   // Mientras se apaga no se lo da por abierto (así el acceso directo arranca otro en vez de abrir una ventana vacía)
   if (m === 'GET' && p === '/api/meta' && apagando) return send(res, 503, { error: 'Se está cerrando' });
   if (m === 'GET' && p === '/api/meta') {
+    if (!con) return send(res, 200, { ok: true }); // el acceso directo pregunta solo si está andando
     return send(res, 200, {
       tipos: db.prepare('SELECT tipo, COUNT(*) n FROM articulos GROUP BY tipo ORDER BY n DESC').all().map((t) => ({ ...t, nombre: TIPOS[t.tipo] || t.tipo })),
       generos: db.prepare("SELECT genero, COUNT(*) n FROM articulos WHERE genero IS NOT NULL AND genero <> '' GROUP BY genero ORDER BY genero").all(),
@@ -495,6 +553,7 @@ async function api(req, res, m, p, q) {
       const otro = db.prepare('SELECT artista, titulo FROM articulos WHERE upc = ?').get(upc);
       if (otro && !b.confirmar) return send(res, 409, { error: `Ese código de barras ya lo tiene ${otro.artista} - ${otro.titulo}. Si es correcto, apretá F10 de nuevo para guardarlo igual.` });
     }
+    if (con.rol !== 'admin') b.publicado_web = false; // publicar es de admin
     const stock = num(b.stock);
     let aviso = null;
     if (codPrecio && !db.prepare('SELECT 1 FROM codigos_precio WHERE cod_precio = ?').get(codPrecio)) aviso = `El código de precio ${codPrecio} no existe todavía: el artículo queda sin precio de lista.`;
@@ -528,6 +587,7 @@ async function api(req, res, m, p, q) {
     }
     if (m === 'PUT') {
       const b = await body(req);
+      if ('publicado_web' in b && con.rol !== 'admin') return send(res, 403, { error: 'Publicar en la web lo puede hacer solo el usuario admin' });
       db.exec('BEGIN');
       try {
         const campos = ['artista', 'titulo', 'genero', 'upc', 'cod_precio'];
@@ -763,7 +823,9 @@ async function api(req, res, m, p, q) {
   // Copia de seguridad manual
   if (m === 'POST' && p === '/api/copia') {
     const { hacerCopia } = require('./copia');
-    return send(res, 200, hacerCopia('manual'));
+    const c = hacerCopia('manual');
+    drive.enviarAparte();
+    return send(res, 200, { ...c, drive: drive.emisor()?.nombre || null });
   }
 
   // Versión del programa, última copia y aviso de actualización (se muestra una vez)
@@ -807,7 +869,7 @@ async function api(req, res, m, p, q) {
   if (m === 'POST' && p === '/api/abriendo') {
     if (apagando) return send(res, 503, { error: 'Se está cerrando' });
     autoApagar = true;
-    esperandoHasta = Date.now() + 60000;
+    esperandoHasta = Date.now() + 1000 * Math.min(Math.max(Number(q.get('seg')) || 60, 60), 600);
     revisarApagado();
     return send(res, 200, { ok: true });
   }
@@ -918,17 +980,45 @@ function apagarYa() {
   servidor.close();
   for (const v of ventanas) { try { v.end(); } catch {} }
   setTimeout(() => {
-    try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
+    if (!SOLO_VER) {
+      try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch (e) { console.error('No se pudo hacer la copia al cerrar:', e.message); }
+      drive.enviarAparte();
+    }
     try { db.close(); } catch {}
     process.exit(0);
   }, 200);
 }
+// ---------- ingreso ----------
+// La galleta lleva el puerto en el nombre: en localhost se comparten entre puertos y no se tienen que pisar.
+const GALLETA = 'cc_' + PORT;
+const galleta = (req) => (String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${GALLETA}=([0-9a-f]+)`)) || [])[1];
+const ponerSesion = (res, t) => res.setHeader('Set-Cookie', `${GALLETA}=${t}; Path=/; HttpOnly; SameSite=Strict`);
+const pideIngreso = () => usuarios.hay() || usuarios.instalada();
+// Lo que usan el acceso directo y la pantalla de ingreso, antes de poner la contraseña
+const SIN_INGRESO = new Set(['/api/meta', '/api/vivo', '/api/abriendo', '/api/abierto', '/api/apagar']);
+function sesionDe(req) {
+  if (!SOLO_VER && !pideIngreso()) return { usuario: null, rol: 'admin' };
+  return usuarios.sesion(galleta(req)) || null;
+}
+const SIN_PAGINA = /^\/(styles\.css|icono\.ico|comun\.js|ingreso\.js)$/; // lo único que se ve sin ingresar
+const CARPETAS_TAPAS = [TAPAS, ...(process.env.CANTACLARO_TAPAS_DE || '').split('|').filter(Boolean)];
+
 const servidor = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = decodeURIComponent(u.pathname), m = req.method;
   try {
+    // Base ajena: se entra con la llave que armó el programa que la abrió
+    if (SOLO_VER && p === '/' && u.searchParams.get('llave') && u.searchParams.get('llave') === process.env.CANTACLARO_LLAVE) {
+      ponerSesion(res, usuarios.abrirSesion(null, 'mirar'));
+      res.writeHead(302, { Location: '/' }); return res.end();
+    }
+    req.sesion = sesionDe(req);
     if (p.startsWith('/api/')) return await api(req, res, m, p, u.searchParams);
-    if (p.startsWith('/tapas/')) return archivo(res, TAPAS, p.slice(7));
+    if (!req.sesion && !SIN_PAGINA.test(p)) {
+      if (SOLO_VER || !['/', '/index.html', '/tienda', '/tienda/'].includes(p)) { res.writeHead(403); return res.end('Hay que ingresar'); }
+      return archivo(res, PUBLIC, 'ingreso.html');
+    }
+    if (p.startsWith('/tapas/')) return archivo(res, CARPETAS_TAPAS.find((d) => fs.existsSync(path.join(d, path.basename(p)))) || TAPAS, p.slice(7));
     if (p === '/' || p === '/index.html') return archivo(res, PUBLIC, 'index.html');
     if (p === '/tienda' || p === '/tienda/') return archivo(res, PUBLIC, 'tienda.html');
     return archivo(res, PUBLIC, p.slice(1));
@@ -954,11 +1044,13 @@ servidor.listen(PORT, '127.0.0.1', () => {
   console.log(`  Base de datos:   ${DB_PATH}`);
   console.log('  (Cerrá esta ventana o apretá Ctrl+C para apagarlo)\n');
   // La copia diaria va en un proceso aparte: la primera vez copia todas las fotos y no tiene que trabar la pantalla
-  try { require('child_process').spawn(process.execPath, ['--no-warnings', path.join(__dirname, 'copia.js'), '--diaria'], { stdio: 'inherit', windowsHide: true }); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
+  if (!SOLO_VER) try { require('child_process').spawn(process.execPath, ['--no-warnings', path.join(__dirname, 'copia.js'), '--diaria'], { stdio: 'inherit', windowsHide: true }); } catch (e) { console.error('No se pudo hacer la copia diaria:', e.message); }
+  // Por si la última copia no llegó a salir (sin internet, o se apagó la compu enseguida)
+  if (!SOLO_VER) setTimeout(() => drive.enviarAparte(), 60 * 1000);
   if (buscadorTapas.estado.activo) buscadorTapas.correr().catch((e) => console.error('Búsqueda de tapas detenida:', e.message));
 });
 
 process.on('SIGINT', () => {
-  try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch {}
+  if (!SOLO_VER) try { const c = require('./copia').hacerCopia('al cerrar'); console.log('Copia al cerrar:', c.ruta); } catch {}
   process.exit(0);
 });

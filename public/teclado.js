@@ -207,7 +207,7 @@ function abrirModal(html, alGuardar) {
   setTimeout(() => camposModal()[0]?.focus(), 30);
 }
 // Enter = siguiente casillero (como en DOS); flecha arriba = anterior
-const camposModal = () => [...$('#modal-caja').querySelectorAll('input:not([type=hidden]):not([disabled]), select')];
+const camposModal = () => [...$('#modal-caja').querySelectorAll('input:not([type=hidden]):not([disabled]), select')].filter((c) => c.offsetParent);
 $('#modal-caja').addEventListener('keydown', (e) => {
   const cs = camposModal(), i = cs.indexOf(e.target);
   if (i < 0) return;
@@ -246,6 +246,7 @@ function verFoto(cual) {
 // ---------- Ins: alta de artículo ----------
 let ultimaAlta = { tipo: 'CD', genero: '', cod_precio: '' };
 function alta(msg) {
+  if (soloMirar()) return;
   const m = estado.meta;
   const tipos = (m?.tipos_todos || [{ tipo: 'CD', nombre: 'CD' }]).map((t) => `<option value="${t.tipo}" ${t.tipo === ultimaAlta.tipo ? 'selected' : ''}>${t.tipo} - ${esc(t.nombre)}</option>`).join('');
   const generos = (m?.generos || []).map((g) => `<option value="${esc(g.genero)}">`).join('');
@@ -262,7 +263,7 @@ function alta(msg) {
       <label>Código de precio</label><div><input name="cod_precio" list="dl-codpr" value="${esc(ultimaAlta.cod_precio)}" autocomplete="off" placeholder="ej. CD BMG 31"><datalist id="dl-codpr"></datalist><small id="precio-cod" class="muted"></small></div>
       <label>Precio propio</label><input name="precio_propio" type="number" step="0.01" placeholder="(si no tiene código de precio)">
       <label>Stock inicial</label><input name="stock" type="number" step="1" placeholder="cantidad contada">
-      <label>Publicar en la web</label><select name="publicado_web"><option value="0">No</option><option value="1">Sí</option></select>
+      <label class="solo-admin">Publicar en la web</label><select class="solo-admin" name="publicado_web"><option value="0">No</option><option value="1">Sí</option></select>
     </form>
     <p class="note">Código que se va a crear: <b id="cod-nuevo">—</b></p>
     <div class="acciones"><button class="btn" data-cerrar>Cancelar (Esc)</button><button class="btn primary" data-guardar>Guardar (F10)</button></div>`, guardarAlta);
@@ -387,12 +388,12 @@ async function calculadora() {
       ${campo('dev_ml_pct', 'Comisión desarrollador Mercado Libre %', cfg.dev_ml_pct)}
       ${campo('dev_web_pct', 'Comisión desarrollador web %', cfg.dev_web_pct)}` : `<input type="hidden" name="desarrollador_pct" value="${cfg.desarrollador_pct}">`}
     </form>
-    <h3 style="margin:16px 0 8px;font-size:14px">Clave de Discogs para buscar tapas y contratapas</h3>
+    <div class="solo-admin"><h3 style="margin:16px 0 8px;font-size:14px">Clave de Discogs para buscar tapas y contratapas</h3>
     <form class="form-dos" onsubmit="return false">
       <label>Clave (token)</label><input id="clave-discogs" type="password" autocomplete="off" placeholder="${{ ok: 'ya está cargada; pegá otra para cambiarla', mala: 'la que está no anda: pegá una nueva', falta: 'pegala acá y apretá F10' }[fotos.discogs]}">
     </form>
-    <p class="note">Es gratis: en discogs.com, con tu cuenta abierta, entrá a Settings → Developers → Generate new token (<a href="https://www.discogs.com/settings/developers" target="_blank">abrir esa página</a>). Queda guardada solo en esta computadora.</p>
-    <div class="acciones"><button class="btn" data-cerrar>Cerrar (Esc)</button><button class="btn primary" data-guardar>Guardar (F10)</button></div>`, async () => {
+    <p class="note">Es gratis: en discogs.com, con tu cuenta abierta, entrá a Settings → Developers → Generate new token (<a href="https://www.discogs.com/settings/developers" target="_blank">abrir esa página</a>). Queda guardada solo en esta computadora.</p></div>
+    <div class="acciones"><button class="btn" data-cerrar>Cerrar (Esc)</button><button class="btn primary solo-admin" data-guardar>Guardar (F10)</button></div>`, async () => {
       try {
         const clave = $('#clave-discogs').value.trim();
         if (clave) {
@@ -424,6 +425,7 @@ async function calculadora() {
 // ---------- F9: copia de seguridad ----------
 let copiando = false;
 async function copiaSeguridad() {
+  if (soloMirar()) return;
   if (copiando) return;
   copiando = true;
   const b = $('#btn-copia'), txt = b.innerHTML;
@@ -434,9 +436,11 @@ async function copiaSeguridad() {
     abrirModal(`<h2>✔ Copia de seguridad hecha</h2>
       <p style="font-size:16px">Se guardó en:<br><b>${esc(r.ruta)}</b></p>
       <p class="note">Además, el programa hace una copia sola cada vez que se cierra, y antes de cada actualización. Las copias se acumulan, cada una con su fecha y hora.</p>
+      ${r.drive ? `<p class="note">También se está mandando al Drive de Canta Claro, como base de <b>${esc(r.drive)}</b>.</p>` : ''}
+      <div id="copia-drive"></div>
       <div class="acciones"><button class="btn primary" data-cerrar>Aceptar (Enter / Esc)</button></div>`, cerrarModal);
     setTimeout(() => $('#modal-caja [data-cerrar]')?.focus(), 50);
-    cargarVersion();
+    cargarVersion(); opcionesDrive();
   } catch (e) {
     abrirModal(`<h2>⚠ No se pudo hacer la copia</h2><p style="font-size:16px">${esc(e.message)}</p>
       <div class="acciones"><button class="btn primary" data-cerrar>Aceptar (Esc)</button></div>`, cerrarModal);
@@ -447,6 +451,7 @@ $('#btn-copia').onclick = () => copiaSeguridad();
 // ---------- F12: buscar una versión nueva del programa (nunca toca los datos) ----------
 let actualizando = false;
 async function actualizarPrograma() {
+  if (soloMirar()) return;
   if (actualizando) return;
   actualizando = true;
   const aceptar = (titulo, texto) => {

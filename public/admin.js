@@ -255,7 +255,7 @@ async function abrirFicha(id, foco) {
       <div class="row"><label>Envío a</label><select id="ddest"><option value="usa">EE. UU.</option><option value="europa">Europa</option></select>
         <span class="muted" style="font-size:12px">paquete: ${a.paquete === 'grande' ? 'LP o libro (hasta 1 kg)' : 'CD, casete o DVD (hasta 500 g)'}</span></div>
       <div id="desglose">${desgloseHtml(a.discogs, a.config)}</div>
-      <div class="row" style="margin-top:8px"><button class="btn" id="dvender" ${a.discogs && a.stock > 0 ? '' : 'disabled'}>Registrar venta por Discogs</button>
+      <div class="row solo-admin" style="margin-top:8px"><button class="btn" id="dvender" ${a.discogs && a.stock > 0 ? '' : 'disabled'}>Registrar venta por Discogs</button>
         <span class="muted" style="font-size:12px">descuenta 1 del stock y anota la comisión</span></div>
     </section>
     <section>
@@ -268,7 +268,7 @@ async function abrirFicha(id, foco) {
         <div class="row"><button class="btn" id="vermovs">Ver todos los movimientos de este artículo <kbd>F7</kbd></button></div>` : '<p class="note">Sin movimientos registrados.</p>'}
       ${movs ? `<table style="margin-top:8px"><thead><tr><th>Fecha</th><th>Mov.</th><th class="num">Cant.</th><th class="num">Queda</th><th>Nota</th></tr></thead><tbody>${movs}</tbody></table>` : ''}
     </section>
-    <section>
+    <section class="solo-admin">
       <h3>Canales de venta</h3>
       <div class="row"><label><input type="checkbox" id="web" ${a.publicado_web ? 'checked' : ''}> Publicado en la tienda web</label></div>
       <div class="row">

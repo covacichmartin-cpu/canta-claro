@@ -185,6 +185,17 @@ const TEMAS = [
     'En la ficha, el botón **Registrar venta por Discogs** descuenta 1 del stock y la anota en la pantalla Ventas.',
     { ojo: 'El programa no publica en Discogs: hace la cuenta y lleva el registro. Publicar se hace en la página de Discogs.' },
   ] },
+  { id: 'ingreso', titulo: 'Usuario y contraseña', bloques: [
+    'Si el programa pide usuario y contraseña al abrir:',
+    { pasos: ['Fijate que arriba esté tu usuario. Si no es, elegilo con [↑] [↓] y apretá [Enter].', 'Escribí la contraseña y apretá [Enter].'] },
+    { sub: 'Qué puede hacer cada uno' },
+    '**admin** puede hacer todo.',
+    '**Los demás usuarios** pueden consultar todo, y crear y modificar artículos, stock, precios y tapas. También pueden hacer copias de seguridad y actualizar el programa.',
+    'Registrar ventas, publicar en la web o en Mercado Libre, y cambiar los costos de Discogs es solo de admin. Esos botones no les aparecen.',
+    { sub: 'Cambiar de usuario o de contraseña' },
+    'Tocá el botón con tu nombre, arriba a la derecha. Ahí se sale para entrar con otro usuario. Las contraseñas las cambia admin, en ese mismo lugar.',
+    { ojo: 'La contraseña se pide cada vez que se abre el programa. Si te la olvidaste, pedísela a quien usa admin.' },
+  ] },
   { id: 'copia', titulo: 'Cómo hago una copia de seguridad', bloques: [
     { pasos: [
       'En el Catálogo apretá [F9], o tocá el botón azul de arriba.',
@@ -194,7 +205,20 @@ const TEMAS = [
     { sub: 'También se hacen solas' },
     'El programa hace una copia cada vez que lo cerrás, una por día y antes de cada actualización. No se borra ninguna: cada una tiene su fecha y hora.',
     { ojo: 'Las copias quedan en esta misma computadora. De vez en cuando conviene pasar la carpeta a un pendrive, por si la computadora se rompe.' },
+    { sub: 'Copias en el Drive de Canta Claro' },
+    'Se puede hacer que cada copia se mande también al Drive de Canta Claro. Lo activa admin una sola vez, en la computadora del negocio: apretá [F9] y tocá «Esta es la computadora de…».',
+    'Si en ese momento no hay internet, la copia queda en la computadora y sale sola más tarde. En el Drive queda la última copia de cada día.',
     'Para **recuperar** una copia pedí ayuda. Adentro de cada una hay un archivo LEEME con los pasos.',
+  ] },
+  { id: 'traer', titulo: 'Cómo veo la base de otra computadora', bloques: [
+    'Sirve para mirar desde otra computadora lo que se cargó en la del negocio. Solo lo ve admin, y hace falta tener el Drive de Canta Claro.',
+    { pasos: [
+      'Tocá el botón verde **Traer base de…**, arriba. Puede tardar un minuto.',
+      'Te dice de qué día y hora es la copia. Apretá [Enter] para abrirla.',
+      'Se abre otra ventana, con una franja verde arriba. Buscá y mirá como siempre.',
+      'Para terminar, cerrá esa ventana.',
+    ] },
+    { ojo: 'Es solo para mirar: ahí no se cambia nada, y los datos de tu computadora no se tocan. Muestra cómo estaba todo en la última copia que llegó al Drive, no lo de este momento.' },
   ] },
   { id: 'actualizar', titulo: 'Cómo actualizo el programa', bloques: [
     'Normalmente no hay que hacer nada: cada vez que lo abrís, el programa se fija si hay una versión nueva y la instala.',
