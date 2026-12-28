@@ -181,9 +181,20 @@ function marcarCursor(scroll = true) {
 
 // De dónde salió una foto, con el enlace a la página del disco
 function fuenteFoto(origen) {
+  if (origen === 'propia') return 'foto propia';
   const [lugar, num] = String(origen).includes(':') ? origen.split(':') : ['mb', origen];
   const [nombre, url] = { itunes: ['Apple Music', 'https://music.apple.com/ar/album/'], deezer: ['Deezer', 'https://www.deezer.com/album/'], discogs: ['Discogs', 'https://www.discogs.com/release/'] }[lugar] || ['MusicBrainz', 'https://musicbrainz.org/release/'];
   return `<a href="${url}${esc(num)}" target="_blank" tabindex="-1">${nombre}</a>`;
+}
+
+// Foto propia: se achica acá (las del celular pesan mucho) y se manda en JPG
+async function achicarFoto(archivo) {
+  const img = await createImageBitmap(archivo).catch(() => { throw new Error('No se pudo abrir esa foto. Probá con una en JPG o PNG.'); });
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.88);
 }
 
 async function abrirFicha(id, foco) {
@@ -208,6 +219,7 @@ async function abrirFicha(id, foco) {
         <button class="btn primary" id="bt-ok">Sí, es esta <kbd>F4</kbd></button>
         <button class="btn" id="bt-no">No es, sacarla <kbd>F8</kbd></button></div>` : ''}
       <div class="row" style="margin-top:8px" ${a.tipo === 'CS' ? 'hidden' : ''}><button class="btn" id="btapas">${a.tapa ? 'Volver a buscar las fotos' : 'Buscar tapa y contratapa'} <kbd>F9</kbd></button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="bfoto">${a.tapa ? 'Cambiar la tapa por una foto mía' : 'Cargar una foto mía'} <kbd>F6</kbd></button><input type="file" id="ffoto" accept="image/*" hidden></div>
       ${a.tapa && a.mb_release ? `<p class="note">Tapa: ${fuenteFoto(a.mb_release)}${a.contratapa ? ` · Contratapa: ${fuenteFoto(a.contratapa_origen || a.mb_release)}` : ''}.${a.tapa_via === 'nombre' ? ' <b>Se encontró por artista y título, no por código de barras: fijate que sea el mismo disco.</b>' : ''}${a.tapa_via === 'revisar' ? ' <b class="revisar">PARA REVISAR: salió de la segunda búsqueda, menos estricta. Puede ser de otra edición o de otro disco.</b>' : ''}</p>` : ''}
     </section>
     <section>
@@ -302,6 +314,13 @@ async function abrirFicha(id, foco) {
     b.disabled = true; b.textContent = 'Buscando… (puede tardar unos segundos)';
     try { const r = await api('/api/tapas/' + id, { method: 'POST' }); toast(r.encontro ? 'Fotos encontradas' : 'No se encontraron fotos', !r.encontro); refrescar(id); }
     catch (er) { toast(er.message, true); b.disabled = false; b.innerHTML = antes; }
+  };
+  $('#bfoto').onclick = () => $('#ffoto').click();
+  $('#ffoto').onchange = async () => {
+    const f = $('#ffoto').files[0];
+    if (!f) return;
+    try { await api(`/api/tapas/${id}/foto`, { method: 'PUT', body: { imagen: await achicarFoto(f) } }); toast('Foto guardada'); refrescar(id); estadoTapas(); }
+    catch (e) { toast(e.message, true); }
   };
   $('#gpp').onclick = () => guardar({ precio_propio: $('#pp').value }, 'Precio guardado');
   $('#gp26').onclick = () => guardar({ precio_2026: $('#p26').value }, 'Precio 2026/2027 guardado');

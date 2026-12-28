@@ -191,7 +191,7 @@ function crear(db) {
     await drive(() => fsp.mkdir(ESTADO, { recursive: true }));
     const nombres = await drive(() => fsp.readdir(DIR));
     enDrive = new Set(nombres.filter((x) => NOMBRE.test(x)));
-    const arts = db.prepare('SELECT id, cod_art, origen, upc, artista, titulo, tapa, contratapa, mb_release, tapa_ronda FROM articulos').all();
+    const arts = db.prepare('SELECT id, cod_art, origen, upc, artista, titulo, tapa, contratapa, mb_release, tapa_ronda, stock FROM articulos').all();
     const porClave = new Map(arts.map((a) => [claveDe(a), a]));
     await leerMarcas(porClave);
     listo();
@@ -199,12 +199,14 @@ function crear(db) {
     // 1) lo que bajó esta PC y falta en la carpeta común
     for (const a of arts) for (const cual of ['tapa', 'contratapa']) if (a[cual] && aca.has(a[cual])) await subir(a, cual);
     await escribirMarcas();
-    // 2) lo que bajaron las otras y falta acá
-    for (const nombre of [...enDrive]) {
+    // 2) lo que bajaron las otras y falta acá: solo discos CON STOCK (pedido del dueño), primero las tapas.
+    //    El stock se mira de nuevo en cada pasada: si un disco pasa a tener, entra en la siguiente.
+    for (const nombre of [...enDrive].sort((x, y) => x.endsWith('_contratapa.jpg') - y.endsWith('_contratapa.jpg'))) {
       const [, clave, cual] = nombre.match(NOMBRE);
       const a = porClave.get(clave);
-      if (a && !(a[cual] && aca.has(a[cual]))) {
-        try { await bajarUna(a.id, clave, cual); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+      if (a && a.stock > 0 && !(a[cual] && aca.has(a[cual]))) {
+        // Si Windows tiene ocupado ese archivo, se deja esa foto para la próxima pasada y se sigue con las demás
+        try { await bajarUna(a.id, clave, cual); } catch (e) { if (!['ENOENT', 'EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e; }
       }
     }
     for (const x of nombres) if (x.includes(`.${PC}-`) && x.endsWith('.parte') && !x.includes(`.${PC}-${process.pid}-`)) await drive(() => fsp.rm(path.join(DIR, x), { force: true }));

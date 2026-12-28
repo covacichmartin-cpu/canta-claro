@@ -57,6 +57,7 @@ const TECLAS_FICHA = [
   { tecla: 'F2', texto: 'Ver tapa', hacer: () => verFoto('Tapa') },
   { tecla: 'F3', texto: 'Ver contratapa', hacer: () => verFoto('Contratapa') },
   { tecla: 'F9', texto: 'Buscar fotos', hacer: () => $('#btapas') && $('#btapas').click() },
+  { tecla: 'F6', texto: 'Cargar foto', hacer: () => $('#bfoto') && $('#bfoto').click() },
   { tecla: 'F4', texto: 'Tapa bien', hacer: () => $('#bt-ok') && $('#bt-ok').click() },
   { tecla: 'F8', texto: 'Tapa no es', hacer: () => $('#bt-no') && $('#bt-no').click() },
 ];
@@ -139,6 +140,7 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'F2') { e.preventDefault(); verFoto('Tapa'); }
     else if (k === 'F3') { e.preventDefault(); verFoto('Contratapa'); }
     else if (k === 'F9') { e.preventDefault(); $('#btapas') && $('#btapas').click(); }
+    else if (k === 'F6') { e.preventDefault(); $('#bfoto') && $('#bfoto').click(); }
     else if (k === 'F4') { e.preventDefault(); $('#bt-ok') && $('#bt-ok').click(); }
     else if (k === 'F8') { e.preventDefault(); $('#bt-no') && $('#bt-no').click(); }
     else if (k === 'F7') { e.preventDefault(); $('#vermovs') && $('#vermovs').click(); }

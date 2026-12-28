@@ -568,6 +568,7 @@ async function api(req, res, m, p, q) {
       const id = Number(r.lastInsertRowid);
       if (stock != null) db.prepare("INSERT INTO movimientos_stock (articulo_id, tipo, cantidad, stock_resultante, nota) VALUES (?, 'recuento', ?, ?, 'alta de artículo')").run(id, stock, stock);
       db.exec('COMMIT');
+      if (stock > 0) buscadorTapas.despertar(); // buscarle la tapa enseguida
       return send(res, 200, { ...articulo(id), aviso });
     } catch (e) { db.exec('ROLLBACK'); throw e; }
   }
@@ -611,6 +612,7 @@ async function api(req, res, m, p, q) {
           .run(normalizar([x.artista, x.titulo, x.sello_nro, x.cod_art, x.upc, x.prodno_arg, x.genero].join(' ')), id);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
+      if (num(b.stock) > 0) buscadorTapas.despertar(); // si no tenía tapa, buscarla enseguida
       return send(res, 200, articulo(id));
     }
   }
@@ -680,6 +682,21 @@ async function api(req, res, m, p, q) {
     return send(res, 200, { ok: true });
   }
 
+  // Foto propia: la pantalla la manda achicada y en JPG. Reemplaza a la tapa que hubiera.
+  if (m === 'PUT' && (r = p.match(/^\/api\/tapas\/(\d+)\/foto$/))) {
+    const id = Number(r[1]);
+    if (!articulo(id)) return send(res, 404, { error: 'No existe el artículo' });
+    if (Number(req.headers['content-length'] || 0) > 12e6) return send(res, 413, { error: 'La foto es demasiado grande' });
+    const foto = Buffer.from(String((await body(req)).imagen || '').replace(/^data:image\/jpeg;base64,/, ''), 'base64');
+    if (foto.length < 1000 || foto[0] !== 0xff || foto[1] !== 0xd8 || foto[2] !== 0xff) return send(res, 400, { error: 'Ese archivo no es una foto que se pueda usar' });
+    const nombre = `${id}_tapa.jpg`, destino = path.join(TAPAS, nombre);
+    fs.mkdirSync(TAPAS, { recursive: true });
+    fs.writeFileSync(destino + '.parte', foto); fs.renameSync(destino + '.parte', destino);
+    db.prepare("UPDATE articulos SET tapa = ?, mb_release = 'propia', tapa_via = 'propia', actualizado = datetime('now','localtime') WHERE id = ?").run(nombre, id);
+    compartidas.publicar(id, { reemplazar: true });
+    return send(res, 200, { ok: true });
+  }
+
   // Fotos de tapa de un artículo, en todos los lugares (los casetes no se buscan)
   if (m === 'POST' && (r = p.match(/^\/api\/tapas\/(\d+)$/))) {
     const id = Number(r[1]);
@@ -687,7 +704,7 @@ async function api(req, res, m, p, q) {
     if (!a) return send(res, 404, { error: 'No existe el artículo' });
     if (a.tipo === 'CS') return send(res, 400, { error: 'Para casetes no se buscan fotos' });
     let fotos;
-    try { fotos = await tapas.procesar(db, a, { sinDiscogs: !buscadorTapas.conDiscogs() }); } catch (e) { return send(res, 502, { error: e.sinInternet ? 'No hay internet para buscar las fotos' : 'No se pudo buscar ahora, probá en un rato: ' + e.message }); }
+    try { fotos = await tapas.procesar(db, a, { sinDiscogs: !buscadorTapas.conDiscogs(), completar: a.tapa_via === 'propia' }); } catch (e) { return send(res, 502, { error: e.sinInternet ? 'No hay internet para buscar las fotos' : 'No se pudo buscar ahora, probá en un rato: ' + e.message }); }
     if (fotos.claveMala) buscadorTapas.claveMala = true;
     buscadorTapas.marcar(id, fotos);
     if (fotos.tapa || fotos.contratapa) compartidas.publicar(id, { reemplazar: true }); // pedida a mano: reemplaza a la del Drive

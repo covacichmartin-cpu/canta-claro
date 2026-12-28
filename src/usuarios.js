@@ -86,7 +86,7 @@ async function ingresar(nombre, clave) {
 // Lo que puede cambiar el rol "carga". Todo lo que no está acá es solo de admin.
 const DE_CARGA = [
   ['POST', /^\/api\/articulos$/], ['PUT', /^\/api\/articulos\/\d+$/], ['PUT', /^\/api\/precios$/],
-  ['POST', /^\/api\/tapas\/\d+(\/revision)?$/],
+  ['POST', /^\/api\/tapas\/\d+(\/revision)?$/], ['PUT', /^\/api\/tapas\/\d+\/foto$/],
   ['POST', /^\/api\/copia$/], ['POST', /^\/api\/actualizar$/], // las copias y la actualización andan con cualquier usuario
 ];
 const CONSULTAS_ADMIN = /^\/api\/(drive|usuarios|comisiones)/;

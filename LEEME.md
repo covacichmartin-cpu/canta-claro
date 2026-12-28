@@ -27,8 +27,8 @@ Las teclas se cambian en `public/teclado.js` (tabla TECLAS) y los textos de la a
 - Con el programa abierto se buscan solas, de a una, empezando por los discos con stock. Los casetes no se buscan.
 - Fuentes: MusicBrainz, Discogs, Apple Music y Deezer, por código de barras y, si no, por artista + título.
 - Discogs necesita una clave gratuita: se carga con F8 y queda solo en esa PC.
-- En la ficha: F2 tapa en grande, F3 contratapa en grande, F9 volver a buscar.
-- Las imágenes quedan en la carpeta `tapas` de los datos de cada PC y además se comparten entre las PCs en `CANTACLARO2019\TAPAS COMPARTIDAS` (Drive): cada PC sube las que bajó, trae las de las otras y no vuelve a buscar lo que otra ya buscó. Detalle en `src/tapas_compartidas.js`. Stock y ventas no se comparten.
+- En la ficha: F2 tapa en grande, F3 contratapa en grande, F9 volver a buscar, F6 cargar una foto propia (`PUT /api/tapas/<id>/foto`).
+- Las imágenes quedan en la carpeta `tapas` de los datos de cada PC y además se comparten entre las PCs en `CANTACLARO2019\TAPAS COMPARTIDAS` (Drive): cada PC sube las que bajó, trae las de las otras (solo de discos con stock, primero las tapas; si un disco pasa a tener stock, entra en la pasada siguiente) y no vuelve a buscar lo que otra ya buscó. Detalle en `src/tapas_compartidas.js`. Stock y ventas no se comparten.
 
 ## Copias de seguridad
 Se hacen al cerrar, antes de cada actualización, una vez por día y con F9. No se borra ninguna sola.

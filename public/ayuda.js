@@ -133,12 +133,15 @@ const TEMAS = [
   ] },
   { id: 'tapas', titulo: 'Cómo se buscan las tapas', bloques: [
     'Las tapas se buscan **solas** en internet mientras el programa está abierto. No hay que hacer nada, y podés seguir trabajando.',
-    'Se buscan solo los discos **con stock**. Los casetes no se buscan.',
+    'Se buscan solo los discos **con stock**. Los casetes no se buscan. Si un disco pasa a tener stock, entra solo.',
     'Abajo de la lista dice cuántos discos tienen tapa y cuántos quedan. Si cerrás el programa, sigue la próxima vez desde donde quedó.',
     { sub: 'Buscar la de un disco ahora' },
     { pasos: ['Abrí la ficha con [Enter].', 'Apretá [F9] y esperá unos segundos.'] },
     { sub: 'Los que quedaron sin foto' },
     'En el filtro de stock elegí **Con stock, sin tapa**. Los packs y ofertas tienen su propio filtro: **Packs y ofertas sin foto**.',
+    { sub: 'Cargar una foto sacada por vos' },
+    { pasos: ['Sacale la foto a la tapa y pasala a esta computadora.', 'Abrí la ficha del disco con [Enter] y apretá [F6].', 'Elegí la foto y apretá Abrir. Aparece el aviso «Foto guardada».'] },
+    'Si el disco ya tenía tapa, la tuya la reemplaza.',
     { sub: 'Si abajo dice que falta la clave de Discogs, o que no anda' },
     'Sin esa clave se encuentran menos fotos. Se carga con [F8], en el último casillero, y se guarda con [F10]. Ahí mismo explica cómo conseguirla: es gratis.',
   ] },
@@ -286,6 +289,7 @@ function tablaTeclas() {
       ['[F4] / [F8]', 'Tapa para revisar: es esta / no es'],
       ['[F7]', 'Todos los movimientos del disco'],
       ['[F9]', 'Buscar tapa y contratapa'],
+      ['[F6]', 'Cargar una foto tuya como tapa'],
       ['[Esc]', 'Volver a la lista'],
     ])}
     ${grupo('En Movimientos', [
